@@ -730,3 +730,14 @@ h1, h2, h3, h4, h5, h6, .brand-font {
   user-select: none;
 }
 
+.min-h-0 {
+  min-height: 0;
+}
+
+.flex-basis-0 {
+  flex-basis: 0;
+}
+
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
