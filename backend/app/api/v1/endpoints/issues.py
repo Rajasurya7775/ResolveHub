@@ -3,10 +3,10 @@ from uuid import uuid4
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_roles
 from app.core.enums import Role, AccountStatus
 from app.core.dashboard_events import publish_dashboard_update
 from app.db.session import get_db
@@ -16,6 +16,7 @@ from app.schemas.issue import (
     IssueResponse,
     ProjectDropdownResponse,
     DeveloperDropdownResponse,
+    SupporterDropdownResponse,
 )
 
 router = APIRouter(
@@ -24,6 +25,9 @@ router = APIRouter(
 )
 
 logger = logging.getLogger(__name__)
+require_issue_creator = require_roles(Role.SUPPORTER, Role.DEVELOPER)
+require_developer = require_roles(Role.DEVELOPER)
+SUPPORTER_ROLES = (Role.SUPPORTER, "SUPPORT")
 
 
 # --------------------------------------------------
@@ -64,6 +68,25 @@ def get_issue_developers(
     return db.scalars(query).all()
 
 
+@router.get(
+    "/supporters",
+    response_model=list[SupporterDropdownResponse],
+    dependencies=[Depends(require_developer)],
+)
+def get_issue_supporters(
+    db: Session = Depends(get_db),
+):
+    query = (
+        select(User)
+        .where(
+            func.upper(func.trim(User.role)).in_(SUPPORTER_ROLES),
+            User.account_status == AccountStatus.ACTIVE,
+        )
+        .order_by(User.full_name.asc())
+    )
+    return db.scalars(query).all()
+
+
 # --------------------------------------------------
 # POST: Create a new issue
 # --------------------------------------------------
@@ -76,7 +99,7 @@ async def create_issue(
     request: Request,
     issue_data: IssueCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_issue_creator),
 ):
     project = db.get(Project, issue_data.project_id)
 
@@ -86,7 +109,32 @@ async def create_issue(
             detail="Selected project does not exist.",
         )
 
-    if issue_data.assigned_to is not None:
+    created_by = current_user.user_id
+    assigned_to = issue_data.assigned_to
+    if current_user.role.strip().upper() == Role.DEVELOPER:
+        if assigned_to is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Developer-created issues are assigned to the logged-in developer.",
+            )
+        if issue_data.supporter_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Select a supporter.",
+            )
+        supporter = db.get(User, issue_data.supporter_id)
+        if (
+            supporter is None
+            or supporter.role.strip().upper() not in SUPPORTER_ROLES
+            or supporter.account_status != AccountStatus.ACTIVE
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Selected supporter is not active or valid.",
+            )
+        created_by = supporter.user_id
+        assigned_to = current_user.user_id
+    elif assigned_to is not None:
         developer = db.get(User, issue_data.assigned_to)
 
         if (
@@ -113,8 +161,8 @@ async def create_issue(
         rca=issue_data.rca,
         issue_status=issue_data.issue_status,
         issue_priority=issue_data.issue_priority,
-        issue_created_by=current_user.user_id,
-        assigned_to=issue_data.assigned_to,
+        issue_created_by=created_by,
+        assigned_to=assigned_to,
     )
 
     try:

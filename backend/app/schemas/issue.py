@@ -13,6 +13,7 @@ class IssueCreate(BaseModel):
     issue_description: str = Field(min_length=1)
     issue_priority: str | int
     assigned_to: int | str | None = None
+    supporter_id: int | None = Field(default=None, strict=True, gt=0)
     rca: str | None = None
     issue_status: str
 
@@ -94,6 +95,10 @@ class DeveloperDropdownResponse(BaseModel):
     employee_id: str
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SupporterDropdownResponse(DeveloperDropdownResponse):
+    pass
 
 class IssueUpdate(BaseModel):
     project_id: int | None = None
