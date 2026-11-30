@@ -12,6 +12,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.audit_sse import router as audit_sse_router
+from app.api.v1.endpoints.time_logs import router as time_logs_router
 from app.core.audit_events import publish_audit_update
 
 from app.db.session import get_db
@@ -55,6 +56,7 @@ router = APIRouter(
     tags=["My Issues"],
 )
 router.include_router(audit_sse_router)
+router.include_router(time_logs_router)
 
 logger = logging.getLogger(__name__)
 

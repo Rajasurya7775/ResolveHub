@@ -132,5 +132,6 @@ class Issue(Base):
         passive_deletes="all",
     )
     time_logs: Mapped[list["TimeLog"]] = relationship(
-    back_populates="issue"
+        back_populates="issue",
+        cascade="all, delete",
     )
