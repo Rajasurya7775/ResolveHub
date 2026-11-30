@@ -1,10 +1,10 @@
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from typing import Literal
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    identifier: str = Field(validation_alias=AliasChoices("identifier", "email"))
     password: str
     role: Literal["Support", "developer"]
 

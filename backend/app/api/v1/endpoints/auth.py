@@ -30,8 +30,7 @@ def signup(payload: UserSignup, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
-    # Verify email and password
-    user = authenticate_user(db, payload.email, payload.password)
+    user = authenticate_user(db, payload.identifier, payload.password)
 
     # Verify account status
     if user.account_status != AccountStatus.ACTIVE:
