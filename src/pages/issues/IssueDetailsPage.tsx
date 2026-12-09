@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIssues } from '../../context/IssueContext';
 import { useAuth } from '../../context/AuthContext';
@@ -12,9 +12,11 @@ import {
   apiFetchDevelopers
 } from '../../services/api/issueService';
 import { useIssueMessagesWebSocket } from '../../hooks/useIssueMessagesWebSocket';
+import { notificationService } from '../../services/api/notificationService';
 import { IssueAuditLogs } from '../../components/issues/IssueAuditLogs';
 import {
   IssueCollaborationThread,
+  isMessageFromCurrentUser,
   isWithinEditWindow
 } from '../../components/issues/IssueCollaborationThread';
 
@@ -283,6 +285,13 @@ export const IssueDetailsPage: React.FC = () => {
   // Initial load on mount / id change
   useEffect(() => {
     let active = true;
+    let loadedIssueId: string | undefined;
+    const markVisibleAssignmentRead = () => {
+      if (!loadedIssueId || document.visibilityState !== 'visible') return;
+      void notificationService.markAssignmentRead(loadedIssueId);
+    };
+    document.addEventListener('visibilitychange', markVisibleAssignmentRead);
+
     (async () => {
       const opts = await loadDropdownOptions();
       if (!active || !id) return;
@@ -295,6 +304,8 @@ export const IssueDetailsPage: React.FC = () => {
       if (res.success && res.data) {
         setIssue(res.data);
         populateEditFormFromIssue(res.data, opts.projects, opts.developers);
+        loadedIssueId = res.data.id;
+        markVisibleAssignmentRead();
       } else {
         const cached = getIssueById(id);
         if (cached) {
@@ -311,11 +322,47 @@ export const IssueDetailsPage: React.FC = () => {
 
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', markVisibleAssignmentRead);
     };
   }, [id, sourceHint]);
 
   // 3. Real-time Message WebSocket (connect once resolved issue UUID is ready to avoid duplicate hits)
   const resolvedIssueId = issue?.id;
+  const chatRead = useRef({ issueId: '', userId: '', submitted: new Set<number>() });
+
+  useEffect(() => {
+    if (location.state?.openMessages) setShowAuditLogs(false);
+  }, [location.key, location.state]);
+
+  useEffect(() => {
+    if (!resolvedIssueId || !currentUser || showAuditLogs || isLoading || fetchError) return;
+
+    if (chatRead.current.issueId !== resolvedIssueId || chatRead.current.userId !== currentUser.id) {
+      chatRead.current = { issueId: resolvedIssueId, userId: currentUser.id, submitted: new Set<number>() };
+    }
+    const { submitted } = chatRead.current;
+
+    const markVisibleChatRead = () => {
+      if (document.visibilityState !== 'visible') return;
+      const ids = messages
+        .filter((message) => message.issueId === resolvedIssueId && !isMessageFromCurrentUser(message, currentUser))
+        .map((message) => Number(message.id))
+        .filter((messageId) => Number.isSafeInteger(messageId) && messageId > 0 && !submitted.has(messageId));
+
+      for (let offset = 0; offset < ids.length; offset += 500) {
+        const batch = ids.slice(offset, offset + 500);
+        batch.forEach((messageId) => submitted.add(messageId));
+        void notificationService.markChatRead(resolvedIssueId, batch).then((result) => {
+          if (!result.success) batch.forEach((messageId) => submitted.delete(messageId));
+        });
+      }
+    };
+
+    markVisibleChatRead();
+    document.addEventListener('visibilitychange', markVisibleChatRead);
+    return () => document.removeEventListener('visibilitychange', markVisibleChatRead);
+  }, [resolvedIssueId, currentUser, showAuditLogs, isLoading, fetchError, messages]);
+
   const { isConnected: isMessagesWsConnected, broadcastMessage } = useIssueMessagesWebSocket({
     issueId: resolvedIssueId,
     enabled: Boolean(resolvedIssueId),

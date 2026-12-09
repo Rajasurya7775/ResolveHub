@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { getCurrentShift } from '../../utils/shiftUtils';
+import { NotificationBell } from './NotificationBell';
 
 interface TopNavbarProps {
   pageTitle: string;
@@ -150,23 +151,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ pageTitle, onToggleSidebar
       {/* ================= RIGHT: Notifications & User Profile ================= */}
       <div className="d-flex align-items-center gap-2 gap-sm-3 flex-shrink-0">
         
-        {/* Notification Icon with Red Dot */}
-        <div className="position-relative">
-          <button
-            type="button"
-            className="btn btn-light rounded-circle p-2 text-secondary position-relative border-0"
-            title="System Notifications"
-            onClick={() => alert('All systems operational. No unread critical alerts.')}
-          >
-            <i className="bi bi-bell fs-5"></i>
-            <span
-              className="position-absolute top-1 start-100 translate-middle p-1 bg-danger border border-light rounded-circle"
-              style={{ width: '8px', height: '8px' }}
-            >
-              <span className="visually-hidden">New alerts</span>
-            </span>
-          </button>
-        </div>
+        {currentUser && <NotificationBell key={currentUser.id} />}
 
         {/* User Profile Pill */}
         <Link
