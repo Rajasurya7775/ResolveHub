@@ -254,7 +254,7 @@ export const HomeInsights: React.FC<HomeInsightsProps> = ({
   const totalDevAssigned = priorityData?.stats?.total_assigned;
 
   return (
-    <div className="row g-3 h-100 flex-grow-1 min-h-0">
+    <div className="dashboard-charts row g-3 flex-grow-1">
 
       {/* ========================================================================= */}
       {/* ================= 1. LINE CHART: ISSUE TRENDS (SUPPORT OR DEV) ========== */}
@@ -388,11 +388,11 @@ export const HomeInsights: React.FC<HomeInsightsProps> = ({
               <line x1="40" y1="185" x2="520" y2="185" stroke="#E2E8F0" strokeWidth="1.2" />
 
               {/* Y-axis Ticks */}
-              <text x="32" y="34" fill="#94A3B8" fontSize="9" textAnchor="end">{yMaxTrend}</text>
-              <text x="32" y="73" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxTrend * 0.75)}</text>
-              <text x="32" y="112" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxTrend * 0.5)}</text>
-              <text x="32" y="150" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxTrend * 0.25)}</text>
-              <text x="32" y="188" fill="#94A3B8" fontSize="9" textAnchor="end">0</text>
+              <text x="32" y="34" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{yMaxTrend}</text>
+              <text x="32" y="73" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxTrend * 0.75)}</text>
+              <text x="32" y="112" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxTrend * 0.5)}</text>
+              <text x="32" y="150" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxTrend * 0.25)}</text>
+              <text x="32" y="188" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">0</text>
 
               {/* Area under Open tickets */}
               {areaOpenPath && <path d={areaOpenPath} fill="url(#lineBlueGradFull)" />}
@@ -714,11 +714,11 @@ export const HomeInsights: React.FC<HomeInsightsProps> = ({
                   <line x1="40" y1="185" x2="520" y2="185" stroke="#E2E8F0" strokeWidth="1.2" />
 
                   {/* Y-axis labels */}
-                  <text x="32" y="34" fill="#94A3B8" fontSize="9" textAnchor="end">{yMaxDist}</text>
-                  <text x="32" y="73" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxDist * 0.75)}</text>
-                  <text x="32" y="112" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxDist * 0.5)}</text>
-                  <text x="32" y="150" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxDist * 0.25)}</text>
-                  <text x="32" y="188" fill="#94A3B8" fontSize="9" textAnchor="end">0</text>
+                  <text x="32" y="34" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{yMaxDist}</text>
+                  <text x="32" y="73" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxDist * 0.75)}</text>
+                  <text x="32" y="112" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxDist * 0.5)}</text>
+                  <text x="32" y="150" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxDist * 0.25)}</text>
+                  <text x="32" y="188" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">0</text>
 
                   {/* Bars */}
                   {distLabels.map((cat, i) => {
@@ -964,11 +964,11 @@ export const HomeInsights: React.FC<HomeInsightsProps> = ({
                   <line x1="40" y1="185" x2="520" y2="185" stroke="#E2E8F0" strokeWidth="1.2" />
 
                   {/* Y-axis Ticks */}
-                  <text x="32" y="34" fill="#94A3B8" fontSize="9" textAnchor="end">{yMaxPriority}</text>
-                  <text x="32" y="73" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxPriority * 0.75)}</text>
-                  <text x="32" y="112" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxPriority * 0.5)}</text>
-                  <text x="32" y="150" fill="#94A3B8" fontSize="9" textAnchor="end">{Math.round(yMaxPriority * 0.25)}</text>
-                  <text x="32" y="188" fill="#94A3B8" fontSize="9" textAnchor="end">0</text>
+                  <text x="32" y="34" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{yMaxPriority}</text>
+                  <text x="32" y="73" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxPriority * 0.75)}</text>
+                  <text x="32" y="112" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxPriority * 0.5)}</text>
+                  <text x="32" y="150" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">{Math.round(yMaxPriority * 0.25)}</text>
+                  <text x="32" y="188" fill="var(--text-muted-custom)" fontSize="9" textAnchor="end">0</text>
 
                   {/* 3 Grouped Bars per Week */}
                   {priorityLabels.map((wk, i) => {

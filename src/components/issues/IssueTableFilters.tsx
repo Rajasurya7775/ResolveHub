@@ -38,23 +38,22 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
   isExporting = false
 }) => {
   return (
-    <div className="bg-white rounded-3 border border-light-subtle shadow-sm p-2.5 mb-2.5 flex-shrink-0">
-      <div className="row g-2.5 align-items-end">
+    <div className="issue-filter-panel">
+      <div className="issue-filter-grid">
         {/* Filter 1: Issue ID / Title */}
-        <div className="col-12 col-sm-6 col-lg-3">
-          <label className="filter-label-sm">1. Issue ID / Title</label>
+        <div className="issue-filter-field">
+          <label className="filter-label-sm" htmlFor="issue-filter-searchTerm">Search</label>
           <div className="input-group input-group-sm">
             <span
-              className="input-group-text bg-light text-muted border-end-0 py-1"
-              style={{ borderRadius: '8px 0 0 8px' }}
+              className="input-group-text text-secondary"
             >
               <i className="bi bi-search"></i>
             </span>
             <input
               type="text"
-              className="form-control filter-control-sm border-start-0"
-              style={{ borderRadius: '0 8px 8px 0' }}
-              placeholder="Search ID or Title..."
+              className="form-control filter-control-sm"
+              placeholder="ID or title"
+              id="issue-filter-searchTerm"
               value={searchTerm}
               onChange={(e) => onSearchChange(e.target.value)}
             />
@@ -62,10 +61,11 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
         </div>
 
         {/* Filter 2: Project */}
-        <div className="col-6 col-sm-6 col-lg-2">
-          <label className="filter-label-sm">2. Project</label>
+        <div className="issue-filter-field">
+          <label className="filter-label-sm" htmlFor="issue-filter-projectFilter">Project</label>
           <select
             className="form-select filter-control-sm"
+            id="issue-filter-projectFilter"
             value={projectFilter}
             onChange={(e) => onProjectChange(e.target.value)}
           >
@@ -85,10 +85,11 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
         </div>
 
         {/* Filter 3: Issue Type */}
-        <div className="col-6 col-sm-6 col-lg-2">
-          <label className="filter-label-sm">3. Issue Type</label>
+        <div className="issue-filter-field">
+          <label className="filter-label-sm" htmlFor="issue-filter-typeFilter">Issue Type</label>
           <select
             className="form-select filter-control-sm"
+            id="issue-filter-typeFilter"
             value={typeFilter}
             onChange={(e) => onTypeChange(e.target.value)}
           >
@@ -102,21 +103,23 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
         </div>
 
         {/* Filter 4: Date */}
-        <div className="col-6 col-sm-6 col-lg-2">
-          <label className="filter-label-sm">4. Date</label>
+        <div className="issue-filter-field">
+          <label className="filter-label-sm" htmlFor="issue-filter-dateFilter">Date</label>
           <input
             type="date"
             className="form-control filter-control-sm"
+            id="issue-filter-dateFilter"
             value={dateFilter}
             onChange={(e) => onDateChange(e.target.value)}
           />
         </div>
 
         {/* Filter 5: Shift */}
-        <div className="col-6 col-sm-4 col-lg-1" style={{ minWidth: '95px' }}>
-          <label className="filter-label-sm">5. Shift</label>
+        <div className="issue-filter-field">
+          <label className="filter-label-sm" htmlFor="issue-filter-shiftFilter">Shift</label>
           <select
             className="form-select filter-control-sm"
+            id="issue-filter-shiftFilter"
             value={shiftFilter}
             onChange={(e) => onShiftChange(e.target.value)}
           >
@@ -129,10 +132,11 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
         </div>
 
         {/* Filter 6: Status */}
-        <div className="col-6 col-sm-4 col-lg-1" style={{ minWidth: '95px' }}>
-          <label className="filter-label-sm">6. Status</label>
+        <div className="issue-filter-field">
+          <label className="filter-label-sm" htmlFor="issue-filter-statusFilter">Status</label>
           <select
             className="form-select filter-control-sm"
+            id="issue-filter-statusFilter"
             value={statusFilter}
             onChange={(e) => onStatusChange(e.target.value)}
           >
@@ -146,7 +150,7 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
         </div>
 
         {/* Action Buttons: Reset & CSV */}
-        <div className="col-12 col-sm-4 col-lg-1 d-flex gap-1.5 ms-auto justify-content-end">
+        <div className="issue-filter-actions">
           <button
             type="button"
             className="btn btn-outline-secondary btn-sm filter-control-sm px-2.5 flex-grow-1 d-flex align-items-center justify-content-center gap-1"
@@ -154,18 +158,19 @@ export const IssueTableFilters: React.FC<IssueTableFiltersProps> = ({
             title="Reset all filters"
           >
             <i className="bi bi-x-circle"></i>
-            <span className="d-none d-sm-inline">Reset</span>
+            <span>Reset</span>
           </button>
 
           {onExportCsv && (
             <button
               type="button"
-              className="btn btn-outline-success btn-sm filter-control-sm px-2.5 d-flex align-items-center justify-content-center"
+              className="btn btn-outline-secondary btn-sm filter-control-sm d-flex align-items-center gap-2"
               onClick={onExportCsv}
               title="Export visible issues to CSV"
               disabled={isExporting}
             >
-              <i className="bi bi-download"></i>
+              <i className="bi bi-download" aria-hidden="true"></i>
+              <span>Export CSV</span>
             </button>
           )}
         </div>

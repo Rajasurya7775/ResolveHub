@@ -69,14 +69,8 @@ export const Pagination: React.FC<PaginationProps> = ({
       {/* Current record range & totals */}
       <div className="d-flex align-items-center gap-2 text-center text-sm-start">
         <span className="small text-muted" style={{ fontSize: '0.78rem' }}>
-          Showing <strong className="text-navy">{startRange}–{endRange}</strong> of{' '}
-          <strong className="text-navy">{totalItems}</strong> issues
+          {totalItems === 0 ? '0 issues' : `${startRange}–${endRange} of ${totalItems} issues`}
         </span>
-        {totalPages > 0 && (
-          <span className="badge bg-secondary-subtle text-secondary-emphasis rounded-pill" style={{ fontSize: '0.7rem' }}>
-            Page {currentPage} of {Math.max(totalPages, 1)}
-          </span>
-        )}
       </div>
 
       {/* Pagination controls: Previous 1 2 3 4 Next */}
@@ -118,7 +112,7 @@ export const Pagination: React.FC<PaginationProps> = ({
                 <button
                   type="button"
                   className={`page-link rounded-2 px-2.5 py-1 fw-medium ${
-                    isActive ? 'bg-primary text-white border-primary shadow-sm' : 'text-navy'
+                    isActive ? 'bg-primary text-white border-primary ' : 'text-navy'
                   }`}
                   style={{ fontSize: '0.78rem', minWidth: '32px', textAlign: 'center' }}
                   disabled={isLoading}

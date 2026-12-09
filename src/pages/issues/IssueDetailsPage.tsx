@@ -151,6 +151,11 @@ export const IssueDetailsPage: React.FC = () => {
   const [messagesLoading, setMessagesLoading] = useState<boolean>(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
   const [messageText, setMessageText] = useState<string>('');
+  const [messageAttachments, setMessageAttachments] = useState<File[]>([]);
+
+  useEffect(() => {
+    setMessageAttachments([]);
+  }, [id]);
   const [showAuditLogs, setShowAuditLogs] = useState(false);
   const [isSending, setIsSending] = useState<boolean>(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -269,7 +274,7 @@ export const IssueDetailsPage: React.FC = () => {
     if (!id) return;
     setMessagesLoading(true);
     setMessagesError(null);
-    const res = await apiFetchMessagesWithStatus(id);
+    const res = await apiFetchMessagesWithStatus(id, sourceHint);
     setMessagesLoading(false);
 
     if (res.success) {
@@ -278,7 +283,7 @@ export const IssueDetailsPage: React.FC = () => {
       setMessages([]);
       setMessagesError(res.message || 'Unable to load discussion messages.');
     }
-  }, [id]);
+  }, [id, sourceHint]);
 
   // Initial load on mount / id change
   useEffect(() => {
@@ -316,24 +321,18 @@ export const IssueDetailsPage: React.FC = () => {
 
   // 3. Real-time Message WebSocket (connect once resolved issue UUID is ready to avoid duplicate hits)
   const resolvedIssueId = issue?.id;
+  const readOnlyThread = sourceHint === 'previous-issues' &&
+    (!currentUser || (currentUser.id !== issue?.reportedById && currentUser.id !== issue?.assignedToId));
   const { isConnected: isMessagesWsConnected, broadcastMessage } = useIssueMessagesWebSocket({
     issueId: resolvedIssueId,
-    enabled: Boolean(resolvedIssueId),
+    enabled: Boolean(resolvedIssueId) && !readOnlyThread,
     onNewMessage: (newMsg) => {
       setMessages((prev) => {
         const existingIdx = prev.findIndex((m) => m.id === newMsg.id);
         if (existingIdx !== -1) {
           const existing = prev[existingIdx];
-          if (
-            existing.markdown === newMsg.markdown &&
-            existing.message === newMsg.message &&
-            existing.isEdited === newMsg.isEdited &&
-            existing.updatedAt === newMsg.updatedAt
-          ) {
-            return prev;
-          }
           const next = [...prev];
-          next[existingIdx] = { ...existing, ...newMsg };
+          next[existingIdx] = { ...existing, ...newMsg, attachments: newMsg.attachments ?? existing.attachments };
           return next;
         }
         return [...prev, newMsg];
@@ -341,7 +340,9 @@ export const IssueDetailsPage: React.FC = () => {
     },
     onMessageUpdated: (updatedMsg) => {
       setMessages((prev) =>
-        prev.map((m) => (m.id === updatedMsg.id ? { ...m, ...updatedMsg, isEdited: true } : m))
+        prev.map((m) => (m.id === updatedMsg.id
+          ? { ...m, ...updatedMsg, attachments: updatedMsg.attachments ?? m.attachments, isEdited: true }
+          : m))
       );
     },
     onMessagesUpdated: (allMsgs) => {
@@ -474,7 +475,7 @@ export const IssueDetailsPage: React.FC = () => {
   // Handle Send Message
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageText.trim() || !id) return;
+    if ((!messageText.trim() && !messageAttachments.length) || !id || isSending) return;
 
     const text = messageText.trim();
     setMessageText('');
@@ -498,7 +499,8 @@ export const IssueDetailsPage: React.FC = () => {
       message: text,
       markdown: text,
       createdAt: now.toISOString(),
-      timestamp: formattedTimestamp
+      timestamp: formattedTimestamp,
+      attachments: messageAttachments.map((file) => ({ name: file.name, size: file.size }))
     };
 
     setMessages((prev) => [...prev, optimisticMsg]);
@@ -509,15 +511,21 @@ export const IssueDetailsPage: React.FC = () => {
         targetIssueId,
         text,
         currentUser?.id || currentUser?.employeeId,
-        currentUser?.name
+        currentUser?.name,
+        messageAttachments
       );
 
       if (res.success && res.message) {
+        setMessageAttachments((selected) => selected === messageAttachments ? [] : selected);
         const confirmedMsg = res.message;
         setMessages((prev) => {
-          const alreadyExists = prev.some((m) => m.id === confirmedMsg.id);
-          if (alreadyExists) {
-            return prev.filter((m) => m.id !== optimisticMsg.id);
+          const existing = prev.find((m) => m.id === confirmedMsg.id);
+          if (existing) {
+            return prev.filter((m) => m.id !== optimisticMsg.id).map((m) =>
+              m.id === confirmedMsg.id && confirmedMsg.attachments
+                ? { ...m, attachments: confirmedMsg.attachments }
+                : m
+            );
           }
           return prev.map((m) => (m.id === optimisticMsg.id ? confirmedMsg : m));
         });
@@ -565,6 +573,7 @@ export const IssueDetailsPage: React.FC = () => {
       const updatedMsg: DiscussionMessage = {
         ...targetMsg,
         ...res.message,
+        attachments: res.message.attachments ?? targetMsg.attachments,
         message: res.message.markdown || updatedText,
         markdown: res.message.markdown || updatedText,
         isEdited: true
@@ -623,7 +632,7 @@ export const IssueDetailsPage: React.FC = () => {
         <p className="text-secondary small mb-4" style={{ maxWidth: '420px' }}>
           {fetchError || `We couldn't locate this incident ticket in your active records.`}
         </p>
-        <button type="button" className="btn btn-primary rounded-pill px-4" onClick={handleBack}>
+        <button type="button" className="btn btn-primary rounded-2 px-4" onClick={handleBack}>
           <i className="bi bi-arrow-left me-1.5"></i>Back
         </button>
       </div>
@@ -672,7 +681,7 @@ export const IssueDetailsPage: React.FC = () => {
     developers.some((d) => d.name === editAssignedTo);
 
   return (
-    <div className="d-flex flex-column h-100 overflow-hidden" style={{ gap: '0.85rem' }}>
+    <div className="details-page d-flex flex-column gap-3">
 
       {/* ================= 1. TOP HEADER & BREADCRUMB COMMAND BAR ================= */}
       <div className="bg-white rounded-3 border border-light-subtle shadow-sm px-3.5 py-2.5 flex-shrink-0">
@@ -682,7 +691,7 @@ export const IssueDetailsPage: React.FC = () => {
           <div className="d-flex flex-wrap align-items-center gap-2">
             <button
               type="button"
-              className="btn btn-light bg-white border rounded-pill px-3 py-1.5 text-navy small fw-semibold shadow-2xs d-inline-flex align-items-center gap-2"
+              className="btn btn-light bg-white border rounded-2 px-3 py-1.5 text-navy small fw-semibold shadow-2xs d-inline-flex align-items-center gap-2"
               onClick={handleBack}
             >
               <i className="bi bi-arrow-left"></i>
@@ -690,7 +699,7 @@ export const IssueDetailsPage: React.FC = () => {
             </button>
 
             <span
-              className="badge bg-primary px-3 py-1.5 rounded-pill fw-bold text-white shadow-2xs"
+              className="badge bg-primary px-3 py-1.5 rounded-2 fw-bold text-white shadow-2xs"
               style={{ fontSize: '0.82rem', letterSpacing: '0.2px' }}
             >
               {issue.issueNumber || issue.id}
@@ -698,7 +707,7 @@ export const IssueDetailsPage: React.FC = () => {
 
             {issue.status && (
               <span
-                className="badge rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+                className="badge rounded-2 px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
                 style={{
                   backgroundColor: '#fff7ed',
                   color: '#ea580c',
@@ -712,7 +721,7 @@ export const IssueDetailsPage: React.FC = () => {
             )}
 
             <span
-              className="badge rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+              className="badge rounded-2 px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
               style={{
                 backgroundColor: isP0 ? '#fef2f2' : isP1 ? '#fffbeb' : '#eff6ff',
                 color: isP0 ? '#dc2626' : isP1 ? '#d97706' : '#2563eb',
@@ -725,7 +734,7 @@ export const IssueDetailsPage: React.FC = () => {
             </span>
 
             <span
-              className="badge rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+              className="badge rounded-2 px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
               style={{
                 backgroundColor: '#f0f9ff',
                 color: '#0284c7',
@@ -742,7 +751,7 @@ export const IssueDetailsPage: React.FC = () => {
           <div className="d-flex align-items-center gap-2">
             <button
               type="button"
-              className="btn btn-light bg-white border rounded-pill px-3 py-1.5 text-secondary small fw-medium shadow-2xs d-inline-flex align-items-center gap-1.5"
+              className="btn btn-light bg-white border rounded-2 px-3 py-1.5 text-secondary small fw-medium shadow-2xs d-inline-flex align-items-center gap-1.5"
               onClick={() => {
                 fetchLiveIssue();
                 fetchLiveMessages();
@@ -756,7 +765,7 @@ export const IssueDetailsPage: React.FC = () => {
             {!isEditing && (
               <button
                 type="button"
-                className="btn btn-outline-primary rounded-pill px-3 py-1.5 small fw-semibold shadow-2xs d-inline-flex align-items-center gap-1.5"
+                className="btn btn-outline-primary rounded-2 px-3 py-1.5 small fw-semibold shadow-2xs d-inline-flex align-items-center gap-1.5"
                 onClick={handleOpenEdit}
               >
                 <i className="bi bi-pencil-square"></i>
@@ -767,7 +776,7 @@ export const IssueDetailsPage: React.FC = () => {
             {isDeletable && (
               <button
                 type="button"
-                className="btn btn-outline-danger rounded-pill px-3 py-1.5 small fw-semibold shadow-2xs d-inline-flex align-items-center gap-1.5"
+                className="btn btn-outline-danger rounded-2 px-3 py-1.5 small fw-semibold shadow-2xs d-inline-flex align-items-center gap-1.5"
                 onClick={handleDelete}
                 title="Delete Open Ticket"
               >
@@ -787,7 +796,7 @@ export const IssueDetailsPage: React.FC = () => {
             <i className="bi bi-check-circle-fill text-success fs-5"></i>
             <strong>Incident ticket updated successfully on server!</strong>
           </div>
-          <button type="button" className="btn-close btn-close-sm" onClick={() => setSaveSuccess(false)}></button>
+          <button type="button" className="btn-close btn-close-sm" aria-label="Dismiss notification" onClick={() => setSaveSuccess(false)}></button>
         </div>
       )}
 
@@ -799,7 +808,7 @@ export const IssueDetailsPage: React.FC = () => {
           </div>
           <button
             type="button"
-            className="btn-close btn-close-sm"
+            className="btn-close btn-close-sm" aria-label="Dismiss notification"
             onClick={() => {
               setSaveError('');
               setDeleteError('');
@@ -809,12 +818,12 @@ export const IssueDetailsPage: React.FC = () => {
       )}
 
       {/* ================= 2. MAIN TWO-COLUMN CONTENT AREA ================= */}
-      <div className="flex-grow-1 min-h-0 overflow-y-auto overflow-lg-hidden">
+      <div className="details-body flex-grow-1 min-h-0">
         <div className="row g-3 h-100 min-h-0 details-split-container">
 
           {/* ================= LEFT COLUMN (~59%): INCIDENT OVERVIEW & FULL EDIT FORM ================= */}
           <div className="col-12 col-lg-7 d-flex flex-column details-column h-100 min-h-0">
-            <div className="card border-0 shadow-sm rounded-3 bg-white h-100 d-flex flex-column overflow-hidden">
+            <div className="card bg-white h-100 d-flex flex-column overflow-hidden">
               <div className="p-3.5 p-xl-4 overflow-y-auto flex-grow-1">
 
                 {isEditing ? (
@@ -855,7 +864,7 @@ export const IssueDetailsPage: React.FC = () => {
                     <div className="row g-3 mb-3">
                       <div className="col-12 col-md-6">
                         <div className="d-flex align-items-center justify-content-between mb-1">
-                          <label className="form-label small fw-semibold text-navy mb-0">
+                          <label htmlFor="issue-edit-1" className="form-label small fw-semibold text-navy mb-0">
                             Project <span className="text-danger">*</span>
                           </label>
                           {isLoadingProjects && (
@@ -865,7 +874,7 @@ export const IssueDetailsPage: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <select
+                        <select id="issue-edit-1"
                           className={`form-select form-select-sm ${editErrors.projectId ? 'is-invalid' : ''}`}
                           value={editProject}
                           onChange={(e) => setEditProject(e.target.value)}
@@ -887,10 +896,10 @@ export const IssueDetailsPage: React.FC = () => {
                       </div>
 
                       <div className="col-12 col-md-6">
-                        <label className="form-label small fw-semibold text-navy mb-1">
+                        <label htmlFor="issue-edit-2" className="form-label small fw-semibold text-navy mb-1">
                           Shift <span className="text-danger">*</span>
                         </label>
-                        <select
+                        <select id="issue-edit-2"
                           className={`form-select form-select-sm ${editErrors.shift ? 'is-invalid' : ''}`}
                           value={editShift}
                           onChange={(e) => setEditShift(e.target.value)}
@@ -910,14 +919,14 @@ export const IssueDetailsPage: React.FC = () => {
                     {/* Row 2: 3. Occurrence Time & 4. Issue Type */}
                     <div className="row g-3 mb-3">
                       <div className="col-12 col-md-6">
-                        <label className="form-label small fw-semibold text-navy mb-1">
+                        <label htmlFor="issue-edit-3" className="form-label small fw-semibold text-navy mb-1">
                           Issue Occurrence Time <span className="text-danger">*</span>
                         </label>
                         <div className="input-group input-group-sm">
                           <span className="input-group-text bg-light text-muted">
                             <i className="bi bi-calendar-event"></i>
                           </span>
-                          <input
+                          <input id="issue-edit-3"
                             type="datetime-local"
                             className={`form-control form-control-sm ${editErrors.occurrenceTime ? 'is-invalid' : ''}`}
                             value={editOccurrence}
@@ -933,10 +942,10 @@ export const IssueDetailsPage: React.FC = () => {
                       </div>
 
                       <div className="col-12 col-md-6">
-                        <label className="form-label small fw-semibold text-navy mb-1">
+                        <label htmlFor="issue-edit-4" className="form-label small fw-semibold text-navy mb-1">
                           Issue Type <span className="text-danger">*</span>
                         </label>
-                        <select
+                        <select id="issue-edit-4"
                           className={`form-select form-select-sm ${editErrors.issueType ? 'is-invalid' : ''}`}
                           value={editType}
                           onChange={(e) => setEditType(e.target.value)}
@@ -956,10 +965,10 @@ export const IssueDetailsPage: React.FC = () => {
                     {/* Row 3: 5. Status, 6. Priority & 7. Assigned To */}
                     <div className="row g-3 mb-3">
                       <div className="col-12 col-md-4">
-                        <label className="form-label small fw-semibold text-navy mb-1">
+                        <label htmlFor="issue-edit-5" className="form-label small fw-semibold text-navy mb-1">
                           Issue Status <span className="text-danger">*</span>
                         </label>
-                        <select
+                        <select id="issue-edit-5"
                           className={`form-select form-select-sm ${editErrors.status ? 'is-invalid' : ''}`}
                           value={editStatus}
                           onChange={(e) => setEditStatus(e.target.value)}
@@ -976,10 +985,10 @@ export const IssueDetailsPage: React.FC = () => {
                       </div>
 
                       <div className="col-12 col-md-4">
-                        <label className="form-label small fw-semibold text-navy mb-1">
+                        <label htmlFor="issue-edit-6" className="form-label small fw-semibold text-navy mb-1">
                           Issue Priority <span className="text-danger">*</span>
                         </label>
-                        <select
+                        <select id="issue-edit-6"
                           className={`form-select form-select-sm ${editErrors.priority ? 'is-invalid' : ''}`}
                           value={editPriority}
                           onChange={(e) => setEditPriority(e.target.value)}
@@ -997,7 +1006,7 @@ export const IssueDetailsPage: React.FC = () => {
 
                       <div className="col-12 col-md-4">
                         <div className="d-flex align-items-center justify-content-between mb-1">
-                          <label className="form-label small fw-semibold text-navy mb-0">
+                          <label htmlFor="issue-edit-7" className="form-label small fw-semibold text-navy mb-0">
                             Assigned To
                           </label>
                           {isLoadingDevelopers && (
@@ -1007,7 +1016,7 @@ export const IssueDetailsPage: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <select
+                        <select id="issue-edit-7"
                           className="form-select form-select-sm"
                           value={editAssignedTo}
                           onChange={handleDeveloperChange}
@@ -1029,7 +1038,7 @@ export const IssueDetailsPage: React.FC = () => {
                     {/* 8. Issue Title */}
                     <div className="mb-3">
                       <div className="d-flex align-items-center justify-content-between mb-1">
-                        <label className="form-label small fw-semibold text-navy mb-0">
+                        <label htmlFor="issue-edit-8" className="form-label small fw-semibold text-navy mb-0">
                           Issue Title <span className="text-danger">*</span>
                         </label>
                         <span
@@ -1039,7 +1048,7 @@ export const IssueDetailsPage: React.FC = () => {
                           {editTitle.length}/100
                         </span>
                       </div>
-                      <input
+                      <input id="issue-edit-8"
                         type="text"
                         maxLength={100}
                         className={`form-control form-control-sm ${editErrors.title ? 'is-invalid' : ''}`}
@@ -1055,7 +1064,7 @@ export const IssueDetailsPage: React.FC = () => {
                     {/* 9. Issue Details / Description */}
                     <div className="mb-3">
                       <div className="d-flex align-items-center justify-content-between mb-1">
-                        <label className="form-label small fw-semibold text-navy mb-0">
+                        <label htmlFor="issue-edit-9" className="form-label small fw-semibold text-navy mb-0">
                           Issue Details <span className="text-danger">*</span>
                         </label>
                         <span
@@ -1065,7 +1074,7 @@ export const IssueDetailsPage: React.FC = () => {
                           {editDesc.length}/1000
                         </span>
                       </div>
-                      <textarea
+                      <textarea id="issue-edit-9"
                         className={`form-control form-control-sm ${editErrors.description ? 'is-invalid' : ''}`}
                         rows={4}
                         maxLength={1000}
@@ -1081,7 +1090,7 @@ export const IssueDetailsPage: React.FC = () => {
                     {/* 10. Root Cause Analysis (RCA) */}
                     <div className="mb-3">
                       <div className="d-flex align-items-center justify-content-between mb-1">
-                        <label className="form-label small fw-semibold text-navy mb-0">
+                        <label htmlFor="issue-edit-10" className="form-label small fw-semibold text-navy mb-0">
                           Root Cause Analysis (RCA)
                         </label>
                         <span
@@ -1091,7 +1100,7 @@ export const IssueDetailsPage: React.FC = () => {
                           {editRca.length}/1000
                         </span>
                       </div>
-                      <textarea
+                      <textarea id="issue-edit-10"
                         className={`form-control form-control-sm ${editErrors.rca ? 'is-invalid' : ''}`}
                         rows={3}
                         maxLength={1000}
@@ -1108,7 +1117,7 @@ export const IssueDetailsPage: React.FC = () => {
                     <div className="d-flex align-items-center justify-content-end gap-2 pt-2 border-top">
                       <button
                         type="button"
-                        className="btn btn-outline-secondary btn-sm rounded-pill px-3"
+                        className="btn btn-outline-secondary btn-sm rounded-2 px-3"
                         onClick={() => {
                           setIsEditing(false);
                           setSaveError('');
@@ -1240,7 +1249,7 @@ export const IssueDetailsPage: React.FC = () => {
                           </div>
                           <div className="d-flex flex-wrap align-items-center gap-1">
                             <span
-                              className="badge rounded-pill px-2.5 py-1 fw-bold"
+                              className="badge rounded-2 px-2.5 py-1 fw-bold"
                               style={{ backgroundColor: '#fef3c7', color: '#b45309', fontSize: '0.75rem' }}
                             >
                               {issue.status || '—'}
@@ -1296,7 +1305,7 @@ export const IssueDetailsPage: React.FC = () => {
                           <>
                             <div className="mb-2">
                               <span
-                                className="badge bg-success text-white px-2.5 py-1 rounded-pill fw-semibold d-inline-flex align-items-center gap-1.5"
+                                className="badge bg-success text-white px-2.5 py-1 rounded-2 fw-semibold d-inline-flex align-items-center gap-1.5"
                                 style={{ fontSize: '0.75rem' }}
                               >
                                 <i className="bi bi-check-circle-fill"></i>
@@ -1353,7 +1362,7 @@ export const IssueDetailsPage: React.FC = () => {
                               </div>
                             ) : (
                               <span
-                                className="badge rounded-pill px-3 py-1.5 fw-medium"
+                                className="badge rounded-2 px-3 py-1.5 fw-medium"
                                 style={{ backgroundColor: '#e2e8f0', color: '#475569', fontSize: '0.78rem' }}
                               >
                                 Unassigned
@@ -1372,7 +1381,7 @@ export const IssueDetailsPage: React.FC = () => {
 
                           <div>
                             <span
-                              className="badge rounded-pill px-3 py-1.5 fw-semibold"
+                              className="badge rounded-2 px-3 py-1.5 fw-semibold"
                               style={{
                                 backgroundColor: '#e0f2fe',
                                 color: '#0369a1',
@@ -1395,9 +1404,9 @@ export const IssueDetailsPage: React.FC = () => {
           </div>
 
           {/* ================= RIGHT COLUMN (~41%): INCIDENT COLLABORATION THREAD ================= */}
-          <div className="col-12 col-lg-5 d-flex flex-column details-column h-100 min-h-0">
-            <div className="card border-0 shadow-sm rounded-3 bg-white h-100 d-flex flex-column overflow-hidden">
-              <div className="nav nav-tabs nav-fill bg-light flex-shrink-0" role="group" aria-label="Issue activity">
+          <div className="col-12 col-lg-5 d-flex flex-column details-column details-activity min-h-0">
+            <div className="card bg-white h-100 d-flex flex-column overflow-hidden">
+              <div className="nav nav-tabs nav-fill issue-activity-tabs flex-shrink-0" role="group" aria-label="Issue activity">
                 <button
                   type="button"
                   className={`nav-link small ${showAuditLogs ? 'text-secondary' : 'active text-primary'}`}
@@ -1438,6 +1447,8 @@ export const IssueDetailsPage: React.FC = () => {
                   currentUser={currentUser}
                   messageText={messageText}
                   onMessageTextChange={setMessageText}
+                  messageAttachments={messageAttachments}
+                  onMessageAttachmentsChange={setMessageAttachments}
                   onSendMessage={handleSendMessage}
                   onEditMessage={handleEditMessage}
                   isLoading={messagesLoading}
@@ -1445,6 +1456,7 @@ export const IssueDetailsPage: React.FC = () => {
                   fetchError={messagesError}
                   sendError={sendError}
                   isWebSocketConnected={isMessagesWsConnected}
+                  readOnly={readOnlyThread}
                   onRetryFetch={fetchLiveMessages}
                   onDismissSendError={() => setSendError(null)}
                 />

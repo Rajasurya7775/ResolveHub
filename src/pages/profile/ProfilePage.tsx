@@ -100,14 +100,14 @@ export const ProfilePage: React.FC = () => {
                   {fullName}
                 </h3>
                 <span 
-                  className="badge rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+                  className="badge rounded-2 px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
                   style={{ backgroundColor: '#1d4ed8', color: '#ffffff', fontSize: '0.8rem' }}
                 >
                   <i className={isDev ? "bi bi-code-slash" : "bi bi-headset"}></i>
                   {role}
                 </span>
                 <span 
-                  className="badge rounded-pill px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5"
+                  className="badge rounded-2 px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5"
                   style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '0.8rem' }}
                 >
                   <span 
@@ -146,7 +146,7 @@ export const ProfilePage: React.FC = () => {
           {/* Right Action: Edit Profile */}
           <button
             type="button"
-            className="btn btn-light rounded-pill px-3.5 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm border-0"
+            className="btn btn-light rounded-2 px-3.5 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm border-0"
             style={{ color: '#1d4ed8', fontSize: '0.88rem' }}
             onClick={() => setIsEditing(true)}
           >
@@ -161,7 +161,7 @@ export const ProfilePage: React.FC = () => {
         {/* User ID */}
         <div className="col-12 col-sm-6 col-lg-3">
           <div className="profile-stat-card">
-            <div className="profile-stat-icon" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>
+            <div className="profile-stat-icon">
               <i className="bi bi-people fs-5"></i>
             </div>
             <div>
@@ -174,7 +174,7 @@ export const ProfilePage: React.FC = () => {
         {/* Employee ID */}
         <div className="col-12 col-sm-6 col-lg-3">
           <div className="profile-stat-card">
-            <div className="profile-stat-icon" style={{ backgroundColor: '#f3e8ff', color: '#7c3aed' }}>
+            <div className="profile-stat-icon">
               <i className="bi bi-person-vcard fs-5"></i>
             </div>
             <div>
@@ -187,7 +187,7 @@ export const ProfilePage: React.FC = () => {
         {/* Role */}
         <div className="col-12 col-sm-6 col-lg-3">
           <div className="profile-stat-card">
-            <div className="profile-stat-icon" style={{ backgroundColor: '#ecfdf5', color: '#059669' }}>
+            <div className="profile-stat-icon">
               <i className="bi bi-person fs-5"></i>
             </div>
             <div>
@@ -200,7 +200,7 @@ export const ProfilePage: React.FC = () => {
         {/* Account Status */}
         <div className="col-12 col-sm-6 col-lg-3">
           <div className="profile-stat-card">
-            <div className="profile-stat-icon" style={{ backgroundColor: '#f0fdf4', color: '#16a34a' }}>
+            <div className="profile-stat-icon">
               <i className="bi bi-check-circle fs-5"></i>
             </div>
             <div>
@@ -266,7 +266,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
                 <div>
                   <span 
-                    className="badge rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1.5"
+                    className="badge rounded-2 px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1.5"
                     style={{ backgroundColor: '#e0edff', color: '#2563eb', fontSize: '0.8rem' }}
                   >
                     <i className={isDev ? "bi bi-code-slash" : "bi bi-headset"}></i>
@@ -283,7 +283,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
                 <div>
                   <span 
-                    className="badge rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5"
+                    className="badge rounded-2 px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5"
                     style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '0.8rem' }}
                   >
                     <span 
@@ -361,7 +361,7 @@ export const ProfilePage: React.FC = () => {
                 </div>
                 <div>
                   <span 
-                    className="badge rounded-pill px-2.5 py-1 fw-bold"
+                    className="badge rounded-2 px-2.5 py-1 fw-bold"
                     style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '0.8rem' }}
                   >
                     {accountStatus}
@@ -377,10 +377,10 @@ export const ProfilePage: React.FC = () => {
       {isEditing && (
         <div 
           className="modal fade show d-block" 
-          tabIndex={-1} 
+          tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="profile-edit-title"
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)', zIndex: 1050 }}
         >
-          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '520px' }}>
+          <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable" style={{ maxWidth: '520px' }}>
             <div className="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
               <div className="modal-header border-bottom py-3 px-4 bg-light">
                 <div className="d-flex align-items-center gap-2">
@@ -391,7 +391,7 @@ export const ProfilePage: React.FC = () => {
                     <i className="bi bi-pencil-square"></i>
                   </div>
                   <div>
-                    <h6 className="modal-title fw-bold text-navy mb-0">Edit Profile</h6>
+                    <h6 id="profile-edit-title" className="modal-title fw-bold text-navy mb-0">Edit Profile</h6>
                     <small className="text-secondary">Update your personal account credentials</small>
                   </div>
                 </div>
@@ -407,10 +407,10 @@ export const ProfilePage: React.FC = () => {
                 <div className="modal-body p-4">
                   <div className="row g-3">
                     <div className="col-12">
-                      <label className="form-label small fw-semibold text-navy mb-1">
+                      <label htmlFor="profile-edit-1" className="form-label small fw-semibold text-navy mb-1">
                         Full Name <span className="text-danger">*</span>
                       </label>
-                      <input
+                      <input id="profile-edit-1"
                         type="text"
                         className="form-control"
                         value={name}
@@ -421,10 +421,10 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="col-12">
-                      <label className="form-label small fw-semibold text-navy mb-1">
+                      <label htmlFor="profile-edit-2" className="form-label small fw-semibold text-navy mb-1">
                         Corporate Email <span className="text-danger">*</span>
                       </label>
-                      <input
+                      <input id="profile-edit-2"
                         type="email"
                         className="form-control"
                         value={email}
@@ -435,10 +435,10 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="col-6">
-                      <label className="form-label small fw-semibold text-muted mb-1">
+                      <label htmlFor="profile-edit-3" className="form-label small fw-semibold text-muted mb-1">
                         Employee ID <span className="text-secondary">(Locked)</span>
                       </label>
-                      <input
+                      <input id="profile-edit-3"
                         type="text"
                         className="form-control bg-light text-muted"
                         value={employeeId}
@@ -448,10 +448,10 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="col-6">
-                      <label className="form-label small fw-semibold text-muted mb-1">
+                      <label htmlFor="profile-edit-4" className="form-label small fw-semibold text-muted mb-1">
                         User ID <span className="text-secondary">(Locked)</span>
                       </label>
-                      <input
+                      <input id="profile-edit-4"
                         type="text"
                         className="form-control bg-light text-muted"
                         value={userId}
@@ -461,10 +461,10 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="col-6">
-                      <label className="form-label small fw-semibold text-muted mb-1">
+                      <label htmlFor="profile-edit-5" className="form-label small fw-semibold text-muted mb-1">
                         Role <span className="text-secondary">(Locked)</span>
                       </label>
-                      <input
+                      <input id="profile-edit-5"
                         type="text"
                         className="form-control bg-light text-muted"
                         value={role}
@@ -474,10 +474,10 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="col-6">
-                      <label className="form-label small fw-semibold text-muted mb-1">
+                      <label htmlFor="profile-edit-6" className="form-label small fw-semibold text-muted mb-1">
                         Account Status <span className="text-secondary">(Locked)</span>
                       </label>
-                      <input
+                      <input id="profile-edit-6"
                         type="text"
                         className="form-control bg-light text-muted"
                         value={accountStatus}
@@ -491,14 +491,14 @@ export const ProfilePage: React.FC = () => {
                 <div className="modal-footer bg-light px-4 py-3 border-top">
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline-secondary rounded-pill px-3.5"
+                    className="btn btn-sm btn-outline-secondary rounded-2 px-3.5"
                     onClick={() => setIsEditing(false)}
                   >
                     Cancel
                   </button>
                   <button 
                     type="submit" 
-                    className="btn btn-sm btn-primary rounded-pill px-4 fw-semibold"
+                    className="btn btn-sm btn-primary rounded-2 px-4 fw-semibold"
                   >
                     Save Changes
                   </button>

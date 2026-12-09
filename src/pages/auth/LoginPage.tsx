@@ -125,6 +125,13 @@ export const LoginPage: React.FC = () => {
                   <div
                     className={`role-card-minimal h-100 ${isSupportActive ? 'selected' : ''}`}
                     onClick={() => handleRoleSelect('Support')}
+                    aria-pressed={isSupportActive}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        handleRoleSelect('Support');
+                      }
+                    }}
                     role="button"
                     tabIndex={0}
                   >
@@ -149,6 +156,13 @@ export const LoginPage: React.FC = () => {
                   <div
                     className={`role-card-minimal h-100 ${isDeveloperActive ? 'selected' : ''}`}
                     onClick={() => handleRoleSelect('Developer')}
+                    aria-pressed={isDeveloperActive}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        handleRoleSelect('Developer');
+                      }
+                    }}
                     role="button"
                     tabIndex={0}
                   >
@@ -202,13 +216,14 @@ export const LoginPage: React.FC = () => {
               <form onSubmit={handleSubmit} noValidate>
                 
                 {/* Email / Employee ID */}
-                <div className="mb-2.5">
+                <div className="mb-3">
+                  <label className="form-label small fw-semibold" htmlFor="login-identifier">Email or employee ID</label>
                   <div className="input-icon-group">
                     <i className="bi bi-person-badge leading-icon"></i>
                     <input
                       type="text"
                       className="form-control custom-form-control"
-                      placeholder="Email or Employee ID"
+                      id="login-identifier"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
@@ -219,12 +234,13 @@ export const LoginPage: React.FC = () => {
 
                 {/* Password with Eye Toggle */}
                 <div className="mb-3">
+                  <label className="form-label small fw-semibold" htmlFor="login-password">Password</label>
                   <div className="input-icon-group">
                     <i className="bi bi-lock leading-icon"></i>
                     <input
                       type={showPassword ? 'text' : 'password'}
                       className="form-control custom-form-control"
-                      placeholder="Password"
+                      id="login-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -235,7 +251,6 @@ export const LoginPage: React.FC = () => {
                       className="trailing-btn"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      tabIndex={-1}
                     >
                       <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
                     </button>
@@ -243,7 +258,7 @@ export const LoginPage: React.FC = () => {
                 </div>
 
                 {/* Submit Row */}
-                <div className="d-flex align-items-center justify-content-between pt-1">
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
                   <div className="text-secondary" style={{ fontSize: '0.85rem' }}>
                     No account?{' '}
                     <Link

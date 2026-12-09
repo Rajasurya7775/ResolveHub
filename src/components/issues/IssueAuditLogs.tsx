@@ -66,13 +66,13 @@ export function IssueAuditLogs({ issueId, scope }: { issueId: string; scope: Iss
               <div className="fw-semibold text-navy text-break mb-2">
                 {change.field.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}
               </div>
-              <dl className="row g-2 mb-2">
-                <div className="col-6">
+              <dl className="audit-values row g-2 mb-2">
+                <div className="col-12 col-sm-6">
                   <dt className="text-secondary fw-normal">Previous</dt>
                   <dd className="text-secondary text-break mb-0" style={{ whiteSpace: 'pre-wrap' }}>{displayValue(change.old_value)}</dd>
                 </div>
-                <div className="col-6">
-                  <dt className="text-secondary fw-normal">New</dt>
+                <div className="col-12 col-sm-6">
+                  <dt className="text-secondary fw-normal">Updated</dt>
                   <dd className="text-primary text-break mb-0" style={{ whiteSpace: 'pre-wrap' }}>{displayValue(change.new_value)}</dd>
                 </div>
               </dl>

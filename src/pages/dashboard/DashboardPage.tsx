@@ -180,7 +180,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ role }) => {
     ];
 
   return (
-    <div className="d-flex flex-column h-100 overflow-hidden" style={{ gap: '0.85rem' }}>
+    <div className="dashboard-page d-flex flex-column gap-3">
       {/* Toast Notification */}
       {successToast && (
         <div className="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center justify-content-between shadow-xs mb-0 flex-shrink-0">
@@ -188,7 +188,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ role }) => {
             <i className="bi bi-check-circle-fill text-success fs-5"></i>
             <span>{successToast}</span>
           </div>
-          <button type="button" className="btn-close btn-close-sm" onClick={() => setSuccessToast(null)} />
+          <button type="button" className="btn-close btn-close-sm" aria-label="Dismiss notification" onClick={() => setSuccessToast(null)} />
         </div>
       )}
 

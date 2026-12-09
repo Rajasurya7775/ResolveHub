@@ -271,6 +271,13 @@ export const SignupPage: React.FC = () => {
                         formData.role === 'Support' ? 'selected' : ''
                       } ${errors.role ? 'border border-danger' : ''}`}
                       onClick={() => handleRoleChange('Support')}
+                      aria-pressed={formData.role === 'Support'}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleRoleChange('Support');
+                        }
+                      }}
                       role="button"
                       tabIndex={0}
                     >
@@ -302,6 +309,13 @@ export const SignupPage: React.FC = () => {
                         formData.role === 'Developer' ? 'selected' : ''
                       } ${errors.role ? 'border border-danger' : ''}`}
                       onClick={() => handleRoleChange('Developer')}
+                      aria-pressed={formData.role === 'Developer'}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleRoleChange('Developer');
+                        }
+                      }}
                       role="button"
                       tabIndex={0}
                     >
@@ -342,12 +356,12 @@ export const SignupPage: React.FC = () => {
                   
                   {/* 1. employee_id */}
                   <div className="col-12 col-sm-6">
-                    <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                    <label htmlFor="signup-1" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                       Employee ID <span className="text-danger">*</span>
                     </label>
                     <div className="input-icon-group">
                       <i className="bi bi-person-badge leading-icon"></i>
-                      <input
+                      <input id="signup-1"
                         type="text"
                         name="employee_id"
                         className={`form-control custom-form-control ${errors.employee_id ? 'is-invalid border-danger' : ''}`}
@@ -367,12 +381,12 @@ export const SignupPage: React.FC = () => {
 
                   {/* 2. full_name */}
                   <div className="col-12 col-sm-6">
-                    <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                    <label htmlFor="signup-2" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                       Full Name <span className="text-danger">*</span>
                     </label>
                     <div className="input-icon-group">
                       <i className="bi bi-person leading-icon"></i>
-                      <input
+                      <input id="signup-2"
                         type="text"
                         name="full_name"
                         className={`form-control custom-form-control ${errors.full_name ? 'is-invalid border-danger' : ''}`}
@@ -392,12 +406,12 @@ export const SignupPage: React.FC = () => {
 
                   {/* 3. email */}
                   <div className="col-12 col-sm-6">
-                    <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                    <label htmlFor="signup-3" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                       Email Address <span className="text-danger">*</span>
                     </label>
                     <div className="input-icon-group">
                       <i className="bi bi-envelope leading-icon"></i>
-                      <input
+                      <input id="signup-3"
                         type="email"
                         name="email"
                         className={`form-control custom-form-control ${errors.email ? 'is-invalid border-danger' : ''}`}
@@ -417,12 +431,12 @@ export const SignupPage: React.FC = () => {
 
                   {/* 4. phone_number */}
                   <div className="col-12 col-sm-6">
-                    <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                    <label htmlFor="signup-4" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                       Phone Number <span className="text-danger">*</span>
                     </label>
                     <div className="input-icon-group">
                       <i className="bi bi-telephone leading-icon"></i>
-                      <input
+                      <input id="signup-4"
                         type="tel"
                         name="phone_number"
                         className={`form-control custom-form-control ${errors.phone_number ? 'is-invalid border-danger' : ''}`}
@@ -455,7 +469,7 @@ export const SignupPage: React.FC = () => {
                             <small className="text-muted" style={{ fontSize: '0.72rem' }}>Assigned automatically for Support operations</small>
                           </div>
                         </div>
-                        <span className="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1 fw-semibold small">
+                        <span className="badge bg-primary-subtle text-primary rounded-2 px-2.5 py-1 fw-semibold small">
                           Support Engineer
                         </span>
                       </div>
@@ -465,12 +479,12 @@ export const SignupPage: React.FC = () => {
                   {/* FOR DEVELOPER: Display role type dropdown with exact options: Frontend, Backend, Database, Others */}
                   {formData.role === 'Developer' && (
                     <div className="col-12">
-                      <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                      <label htmlFor="signup-5" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                         Role Type <span className="text-danger">*</span>
                       </label>
                       <div className="input-icon-group">
                         <i className="bi bi-diagram-3 leading-icon"></i>
-                        <select
+                        <select id="signup-5"
                           name="role_type"
                           className={`form-select custom-form-control ${errors.role_type ? 'is-invalid border-danger' : ''}`}
                           value={formData.role_type}
@@ -493,12 +507,12 @@ export const SignupPage: React.FC = () => {
 
                   {/* 6. password */}
                   <div className="col-12 col-sm-6">
-                    <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                    <label htmlFor="signup-6" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                       Password <span className="text-danger">*</span>
                     </label>
                     <div className="input-icon-group">
                       <i className="bi bi-lock leading-icon"></i>
-                      <input
+                      <input id="signup-6"
                         type={showPassword ? 'text' : 'password'}
                         name="password"
                         maxLength={12}
@@ -514,7 +528,6 @@ export const SignupPage: React.FC = () => {
                         className="trailing-btn"
                         onClick={() => setShowPassword(!showPassword)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        tabIndex={-1}
                       >
                         <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
                       </button>
@@ -528,12 +541,12 @@ export const SignupPage: React.FC = () => {
 
                   {/* 7. Confirm Password */}
                   <div className="col-12 col-sm-6">
-                    <label className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
+                    <label htmlFor="signup-7" className="form-label small fw-semibold text-muted mb-1" style={{ fontSize: '0.78rem' }}>
                       Confirm Password <span className="text-danger">*</span>
                     </label>
                     <div className="input-icon-group">
                       <i className="bi bi-shield-lock leading-icon"></i>
-                      <input
+                      <input id="signup-7"
                         type={showConfirmPassword ? 'text' : 'password'}
                         name="confirmPassword"
                         maxLength={12}
@@ -559,7 +572,6 @@ export const SignupPage: React.FC = () => {
                         className="trailing-btn"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                         aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                        tabIndex={-1}
                       >
                         <i className={`bi ${showConfirmPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
                       </button>

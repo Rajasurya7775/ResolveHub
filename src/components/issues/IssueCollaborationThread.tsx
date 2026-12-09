@@ -1,15 +1,19 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DiscussionMessage } from '../../types/issue';
+import { DiscussionAttachment, DiscussionMessage } from '../../types/issue';
+import { apiDownloadMessageAttachment } from '../../services/api/issueService';
 import { User } from '../../types/user';
 
 const MESSAGE_EDIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_ATTACHMENTS = 5;
 
 export interface IssueCollaborationThreadProps {
   messages: DiscussionMessage[];
   currentUser: User | null;
   messageText: string;
   onMessageTextChange: (value: string) => void;
+  messageAttachments: File[];
+  onMessageAttachmentsChange: (files: File[]) => void;
   onSendMessage: (e: React.FormEvent) => void;
   onEditMessage?: (messageId: string, updatedText: string) => Promise<{ success: boolean; error?: string }>;
   isLoading: boolean;
@@ -17,6 +21,7 @@ export interface IssueCollaborationThreadProps {
   fetchError: string | null;
   sendError: string | null;
   isWebSocketConnected?: boolean;
+  readOnly?: boolean;
   onRetryFetch?: () => void;
   onDismissSendError?: () => void;
 }
@@ -152,6 +157,8 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
   currentUser,
   messageText,
   onMessageTextChange,
+  messageAttachments,
+  onMessageAttachmentsChange,
   onSendMessage,
   onEditMessage,
   isLoading,
@@ -159,10 +166,35 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
   fetchError,
   sendError,
   isWebSocketConnected = false,
+  readOnly = false,
   onRetryFetch,
   onDismissSendError
 }) => {
-  const chatBottomRef = useRef<HTMLDivElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const downloadAttachment = async (issueId: string, attachment: DiscussionAttachment) => {
+    if (!attachment.id || downloadingId) return;
+    setDownloadingId(attachment.id);
+    setDownloadError(null);
+    try {
+      const file = await apiDownloadMessageAttachment(issueId, attachment.id);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setDownloadError(`Could not download "${attachment.name}". Please try again.`);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   const messageListRef = useRef<HTMLDivElement>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
 
@@ -183,7 +215,8 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const messageList = messageListRef.current;
+    if (messageList) messageList.scrollTop = messageList.scrollHeight;
   }, [messages.length]);
 
   // Automatically expire 15-minute edit eligibility in real time
@@ -212,6 +245,7 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
   const canMessageBeEdited = (msg: DiscussionMessage, checkNowMs: number): boolean => {
     return (
       !msg.id.startsWith('temp-') &&
+      !readOnly &&
       editingMessageId !== msg.id &&
       Boolean(onEditMessage) &&
       isMessageFromCurrentUser(msg, currentUser) &&
@@ -448,7 +482,7 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
       : null;
 
   return (
-    <div className="card border-0 shadow-sm rounded-3 bg-white h-100 d-flex flex-column overflow-hidden position-relative">
+    <div className="card thread-panel bg-white h-100 d-flex flex-column overflow-hidden position-relative">
       {/* Thread Header */}
       <div className="p-3 border-bottom d-flex align-items-center justify-content-between gap-2 bg-white flex-shrink-0">
         <div className="d-flex align-items-center gap-2.5 min-w-0">
@@ -458,12 +492,13 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
               Incident Collaboration Thread
             </h6>
             <small className="text-muted d-block text-truncate" style={{ fontSize: '0.75rem' }}>
-              Right-click your message to edit within 15 min
+              {readOnly ? 'Only the creator and assigned developer can participate.' : 'Right-click your message to edit within 15 min'}
             </small>
           </div>
         </div>
 
         <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
+          {readOnly ? <span className="badge text-bg-light">Read only</span> : (
           <span
             className="badge rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1"
             style={{
@@ -488,6 +523,7 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
             ></span>
             <span>{isWebSocketConnected ? 'WS Live' : 'Connecting...'}</span>
           </span>
+          )}
 
           <span
             className="badge rounded-pill px-3 py-1.5 fw-medium"
@@ -694,16 +730,16 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
                         onContextMenu={(e) => handleMessageContextMenu(e, msg)}
                         className="px-3 py-2.5 shadow-2xs"
                         style={{
-                          backgroundColor: isSender ? '#0d6efd' : '#ffffff',
+                          backgroundColor: isSender ? 'var(--primary-blue)' : 'var(--surface)',
                           color: isSender ? '#ffffff' : '#1e293b',
                           border: isMenuTargeted
                             ? '2px solid #93c5fd'
                             : isSender
-                              ? '1px solid #0d6efd'
+                              ? '1px solid var(--primary-blue)'
                               : '1px solid #e2e8f0',
-                          borderRadius: '16px',
-                          borderBottomRightRadius: isSender ? '4px' : '16px',
-                          borderBottomLeftRadius: isSender ? '16px' : '4px',
+                          borderRadius: 'var(--panel-radius)',
+                          borderBottomRightRadius: isSender ? '4px' : 'var(--panel-radius)',
+                          borderBottomLeftRadius: isSender ? 'var(--panel-radius)' : '4px',
                           fontSize: '0.87rem',
                           lineHeight: 1.48,
                           wordBreak: 'break-word',
@@ -717,24 +753,49 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
                       >
                         {msg.markdown || msg.message}
 
-                        {msg.attachment && (
-                          <div className="mt-2">
-                            <div
-                              className="d-inline-flex align-items-center gap-2 px-2.5 py-1 rounded-pill border"
+                        {msg.attachments?.map((attachment, index) => (
+                          <div
+                            key={attachment.id ?? index}
+                            className={`d-flex align-items-center gap-2 p-2 rounded-3 ${index > 0 || msg.markdown || msg.message ? 'mt-2' : ''}`}
+                            style={{
+                              width: 'min(240px, 100%)',
+                              backgroundColor: isSender ? 'rgba(0,0,0,0.14)' : '#f1f5f9'
+                            }}
+                          >
+                            <span
+                              className="d-flex align-items-center justify-content-center rounded-2 flex-shrink-0"
                               style={{
-                                backgroundColor: isSender ? 'rgba(255,255,255,0.16)' : '#f8fafc',
-                                borderColor: isSender ? 'rgba(255,255,255,0.35)' : '#cbd5e1',
-                                fontSize: '0.78rem'
+                                width: 36,
+                                height: 40,
+                                backgroundColor: isSender ? 'rgba(255,255,255,0.17)' : '#e2e8f0'
                               }}
                             >
-                              <i className="bi bi-paperclip"></i>
-                              <span className="fw-medium text-truncate" style={{ maxWidth: '180px' }}>
-                                {msg.attachment.name}
-                              </span>
-                              {msg.attachment.size && <span className="opacity-75">({msg.attachment.size})</span>}
+                              <i className="bi bi-file-earmark" aria-hidden="true" />
+                            </span>
+                            <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                              <div className="fw-semibold" style={{ overflowWrap: 'anywhere' }}>
+                                {attachment.name}
+                              </div>
+                              {attachment.size != null && (
+                                <div className="small opacity-75">
+                                  {typeof attachment.size === 'number' ? `${attachment.size.toLocaleString()} B` : attachment.size}
+                                </div>
+                              )}
                             </div>
+                            {attachment.id && !readOnly && (
+                              <button
+                                type="button"
+                                className="btn btn-sm text-reset rounded-circle flex-shrink-0 p-1"
+                                aria-label={`Download ${attachment.name}`}
+                                title="Download attachment"
+                                onClick={() => void downloadAttachment(msg.issueId, attachment)}
+                                disabled={downloadingId !== null}
+                              >
+                                <i className="bi bi-download" aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
-                        )}
+                        ))}
                       </div>
                     )}
 
@@ -790,7 +851,6 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
             );
           })
         )}
-        <div ref={chatBottomRef} />
       </div>
 
       {contextMenuNode}
@@ -814,16 +874,62 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
       )}
 
       {/* Bottom Message Composer */}
-      <div className="p-2.5 p-sm-3 bg-white border-top flex-shrink-0">
+      <div className="p-2.5 p-sm-3 bg-white border-top flex-shrink-0" hidden={readOnly}>
+        {downloadError && <div className="small text-danger mb-2" role="alert">{downloadError}</div>}
         <form onSubmit={onSendMessage}>
+          {attachmentError && <div className="small text-danger mb-2" role="alert">{attachmentError}</div>}
+          {messageAttachments.map((attachment, index) => (
+            <div className="d-flex align-items-center gap-2 mb-2 px-2 small" key={index}>
+              <i className="bi bi-paperclip" aria-hidden="true" />
+              <span className="text-truncate" title={attachment.name}>{attachment.name}</span>
+              <button
+                type="button"
+                className="btn-close flex-shrink-0"
+                aria-label={`Remove ${attachment.name} from draft`}
+                onClick={() => {
+                  setAttachmentError(null);
+                  onMessageAttachmentsChange(messageAttachments.filter((_, fileIndex) => fileIndex !== index));
+                }}
+                disabled={isSending}
+              />
+            </div>
+          ))}
           <div
-            className="d-flex align-items-center gap-2 rounded-pill px-3 py-1 bg-white"
-            style={{ border: '1px solid #cbd5e1' }}
+            className="thread-composer d-flex align-items-center gap-2 px-2 py-1 bg-white"
           >
+            <input
+              ref={attachmentInputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                const files = Array.from(e.currentTarget.files ?? []);
+                e.currentTarget.value = '';
+                if (!files.length) return;
+                const selected = [...messageAttachments, ...files];
+                if (selected.length > MAX_ATTACHMENTS) {
+                  setAttachmentError(`You can attach up to ${MAX_ATTACHMENTS} files per message.`);
+                  return;
+                }
+                setAttachmentError(null);
+                onMessageAttachmentsChange(selected);
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-sm border-0 text-secondary flex-shrink-0"
+              aria-label="Attach a file"
+              title="Attach a file"
+              onClick={() => attachmentInputRef.current?.click()}
+              disabled={isSending}
+            >
+              <i className="bi bi-paperclip" aria-hidden="true" />
+            </button>
             <input
               type="text"
               className="form-control border-0 bg-transparent shadow-none px-1 small text-navy"
-              placeholder="Type a message to collaborate..."
+              aria-label="Message"
+              placeholder="Write a message"
               value={messageText}
               onChange={(e) => onMessageTextChange(e.target.value)}
               disabled={isSending}
@@ -832,9 +938,9 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
 
             <button
               type="submit"
-              className="btn btn-primary rounded-circle d-flex align-items-center justify-content-center p-0 flex-shrink-0 border-0 shadow-sm"
-              style={{ width: '34px', height: '34px', backgroundColor: '#0d6efd' }}
-              disabled={!messageText.trim() || isSending}
+              className="btn btn-primary thread-send d-flex align-items-center justify-content-center p-0 flex-shrink-0"
+              disabled={(!messageText.trim() && !messageAttachments.length) || isSending}
+              aria-label="Send message"
               title="Send message"
             >
               {isSending ? (

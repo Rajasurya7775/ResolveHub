@@ -49,7 +49,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
 
   return (
     <span
-      className={`d-inline-flex align-items-center gap-1.5 rounded-pill fw-semibold ${padding} ${badgeClass}`}
+      className={`d-inline-flex align-items-center gap-1.5 rounded-2 fw-semibold ${padding} ${badgeClass}`}
       style={{ fontSize, letterSpacing: '0.2px' }}
     >
       <i className={`bi ${icon}`} style={{ fontSize: '0.75rem' }}></i>

@@ -236,10 +236,13 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
     <div
       className="modal show fade d-block"
       tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="report-issue-title"
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(3px)', zIndex: 1060 }}
     >
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+        <div className="modal-content overflow-hidden">
           
           {/* Header */}
           <div className="modal-header bg-white border-bottom px-4 py-3 align-items-center">
@@ -248,7 +251,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                 <i className="bi bi-plus-circle-fill fs-5"></i>
               </div>
               <div>
-                <h5 className="modal-title fw-bold text-navy fs-6 mb-0">Report Technical Incident</h5>
+                <h5 id="report-issue-title" className="modal-title fw-bold text-navy fs-6 mb-0">Report Technical Incident</h5>
                 <small className="text-secondary">
                   Logged by: <strong className="text-navy">{currentUser?.name || '—'}</strong> ({currentUser?.employeeId || '—'})
                 </small>
@@ -265,7 +268,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
 
           {/* Form Body */}
           <form onSubmit={handleSubmit} noValidate>
-            <div className="modal-body p-4 bg-white" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+            <div className="modal-body p-3 p-md-4 bg-white">
               
               {(submitError || optionsError) && (
                 <div className="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center mb-3">
@@ -280,7 +283,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                 {/* 1. Project (Dropdown from API /issues/projects) */}
                 <div className="col-12 col-md-6">
                   <div className="d-flex align-items-center justify-content-between mb-1">
-                    <label className="form-label fw-semibold text-navy small mb-0">
+                    <label htmlFor="issue-report-1" className="form-label fw-semibold text-navy small mb-0">
                       Project <span className="text-danger">*</span>
                     </label>
                     {isLoadingProjects && (
@@ -290,7 +293,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                       </span>
                     )}
                   </div>
-                  <select
+                  <select id="issue-report-1"
                     className={`form-select form-select-sm ${errors.projectId ? 'is-invalid' : ''}`}
                     value={projectId}
                     onChange={(e) => setProjectId(e.target.value)}
@@ -310,10 +313,10 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
 
                 {/* 2. Shift (Shift-A, Shift-B, Shift-C, General) */}
                 <div className="col-12 col-md-6">
-                  <label className="form-label fw-semibold text-navy small mb-1">
+                  <label htmlFor="issue-report-2" className="form-label fw-semibold text-navy small mb-1">
                     Shift <span className="text-danger">*</span>
                   </label>
-                  <select
+                  <select id="issue-report-2"
                     className={`form-select form-select-sm ${errors.shift ? 'is-invalid' : ''}`}
                     value={shift}
                     onChange={(e) => setShift(e.target.value)}
@@ -336,14 +339,14 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                 
                 {/* 3. Issue Occurrence time (calendar with time) */}
                 <div className="col-12 col-md-6">
-                  <label className="form-label fw-semibold text-navy small mb-1">
+                  <label htmlFor="issue-report-3" className="form-label fw-semibold text-navy small mb-1">
                     Issue Occurrence Time <span className="text-danger">*</span>
                   </label>
                   <div className="input-group input-group-sm">
                     <span className="input-group-text bg-light text-muted">
                       <i className="bi bi-calendar-event"></i>
                     </span>
-                    <input
+                    <input id="issue-report-3"
                       type="datetime-local"
                       className={`form-control form-control-sm ${errors.occurrenceTime ? 'is-invalid' : ''}`}
                       value={occurrenceTime}
@@ -357,10 +360,10 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
 
                 {/* 6. Issue Type (Front-end, Backend, Database, Hardware, Others) */}
                 <div className="col-12 col-md-6">
-                  <label className="form-label fw-semibold text-navy small mb-1">
+                  <label htmlFor="issue-report-4" className="form-label fw-semibold text-navy small mb-1">
                     Issue Type <span className="text-danger">*</span>
                   </label>
-                  <select
+                  <select id="issue-report-4"
                     className={`form-select form-select-sm ${errors.issueType ? 'is-invalid' : ''}`}
                     value={issueType}
                     onChange={(e) => setIssueType(e.target.value)}
@@ -383,10 +386,10 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                 
                 {/* 8. Issue Status (Open, In progress, Pending, On Hold, Escalated, Resolved) */}
                 <div className="col-12 col-md-4">
-                  <label className="form-label fw-semibold text-navy small mb-1">
+                  <label htmlFor="issue-report-5" className="form-label fw-semibold text-navy small mb-1">
                     Issue Status <span className="text-danger">*</span>
                   </label>
-                  <select
+                  <select id="issue-report-5"
                     className={`form-select form-select-sm ${errors.status ? 'is-invalid' : ''}`}
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
@@ -404,10 +407,10 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
 
                 {/* 9. Issue Priority (P0 – Critical, P1 – High, P2 – Moderate, P3 – Low, P4 – Negligible) */}
                 <div className="col-12 col-md-4">
-                  <label className="form-label fw-semibold text-navy small mb-1">
+                  <label htmlFor="issue-report-6" className="form-label fw-semibold text-navy small mb-1">
                     Issue Priority <span className="text-danger">*</span>
                   </label>
-                  <select
+                  <select id="issue-report-6"
                     className={`form-select form-select-sm ${errors.priority ? 'is-invalid' : ''}`}
                     value={priority}
                     onChange={(e) => setPriority(e.target.value)}
@@ -426,7 +429,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                 {/* 10. Assigned To (Dropdown from API /issues/developers) */}
                 <div className="col-12 col-md-4">
                   <div className="d-flex align-items-center justify-content-between mb-1">
-                    <label className="form-label fw-semibold text-navy small mb-0">
+                    <label htmlFor="issue-report-7" className="form-label fw-semibold text-navy small mb-0">
                       Assigned To
                     </label>
                     {isLoadingDevelopers && (
@@ -436,7 +439,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                       </span>
                     )}
                   </div>
-                  <select
+                  <select id="issue-report-7"
                     className="form-select form-select-sm"
                     value={assignedTo}
                     onChange={handleDeveloperChange}
@@ -455,7 +458,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
               {/* 4. Issue Title with limit of 0/100 */}
               <div className="mb-3">
                 <div className="d-flex align-items-center justify-content-between mb-1">
-                  <label className="form-label fw-semibold text-navy small mb-0">
+                  <label htmlFor="issue-report-8" className="form-label fw-semibold text-navy small mb-0">
                     Issue Title <span className="text-danger">*</span>
                   </label>
                   <span
@@ -465,7 +468,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                     {title.length}/100
                   </span>
                 </div>
-                <input
+                <input id="issue-report-8"
                   type="text"
                   maxLength={100}
                   className={`form-control form-control-sm ${errors.title ? 'is-invalid' : ''}`}
@@ -481,7 +484,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
               {/* 5. Issue Details with limit of 0/1000 */}
               <div className="mb-3">
                 <div className="d-flex align-items-center justify-content-between mb-1">
-                  <label className="form-label fw-semibold text-navy small mb-0">
+                  <label htmlFor="issue-report-9" className="form-label fw-semibold text-navy small mb-0">
                     Issue Details <span className="text-danger">*</span>
                   </label>
                   <span
@@ -491,7 +494,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
                     {description.length}/1000
                   </span>
                 </div>
-                <textarea
+                <textarea id="issue-report-9"
                   className={`form-control form-control-sm ${errors.description ? 'is-invalid' : ''}`}
                   rows={4}
                   maxLength={1000}
@@ -507,14 +510,14 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
               {/* 7. RCA (Root Cause Analysis - If available) */}
               <div className="mb-3">
                 <div className="d-flex align-items-center justify-content-between mb-1">
-                  <label className="form-label fw-semibold text-navy small mb-0">
+                  <label htmlFor="issue-report-10" className="form-label fw-semibold text-navy small mb-0">
                     Root Cause Analysis (RCA)
                   </label>
                   <span className="badge bg-secondary-subtle text-secondary small fw-normal">
                     If available / Optional
                   </span>
                 </div>
-                <textarea
+                <textarea id="issue-report-10"
                   className="form-control form-control-sm"
                   rows={2}
                   maxLength={1000}
@@ -530,7 +533,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
             <div className="modal-footer bg-light px-4 py-2.5 d-flex justify-content-between">
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                className="btn btn-sm btn-outline-secondary rounded-2 px-3"
                 onClick={handleReset}
                 disabled={isSubmitting}
               >
@@ -540,7 +543,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
               <div className="d-flex gap-2">
                 <button
                   type="button"
-                  className="btn btn-sm btn-light border rounded-pill px-3"
+                  className="btn btn-sm btn-light border rounded-2 px-3"
                   onClick={onClose}
                   disabled={isSubmitting}
                 >

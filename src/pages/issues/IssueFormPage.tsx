@@ -260,7 +260,7 @@ export const IssueFormPage: React.FC = () => {
           <div className="d-flex justify-content-center gap-3 mt-3">
             <button
               type="button"
-              className="btn btn-outline-primary rounded-pill px-4"
+              className="btn btn-outline-primary rounded-2 px-4"
               onClick={() => {
                 handleReset();
                 setIsSubmitted(false);
@@ -296,7 +296,7 @@ export const IssueFormPage: React.FC = () => {
               {/* 1. Project (Dropdown from API /issues/projects) */}
               <div className="col-12 col-md-6">
                 <div className="d-flex align-items-center justify-content-between mb-1">
-                  <label className="form-label fw-semibold text-navy small mb-0">
+                  <label htmlFor="issue-create-1" className="form-label fw-semibold text-navy small mb-0">
                     Project <span className="text-danger">*</span>
                   </label>
                   {isLoadingProjects && (
@@ -306,7 +306,7 @@ export const IssueFormPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <select
+                <select id="issue-create-1"
                   className={`form-select ${errors.projectId ? 'is-invalid' : ''}`}
                   value={projectId}
                   onChange={(e) => setProjectId(e.target.value)}
@@ -326,10 +326,10 @@ export const IssueFormPage: React.FC = () => {
 
               {/* 2. Shift (Shift-A, Shift-B, Shift-C, General) */}
               <div className="col-12 col-md-6">
-                <label className="form-label fw-semibold text-navy small mb-1">
+                <label htmlFor="issue-create-2" className="form-label fw-semibold text-navy small mb-1">
                   Shift <span className="text-danger">*</span>
                 </label>
-                <select
+                <select id="issue-create-2"
                   className={`form-select ${errors.shift ? 'is-invalid' : ''}`}
                   value={shift}
                   onChange={(e) => setShift(e.target.value)}
@@ -352,14 +352,14 @@ export const IssueFormPage: React.FC = () => {
               
               {/* 3. Issue Occurrence time (calendar with time) */}
               <div className="col-12 col-md-6">
-                <label className="form-label fw-semibold text-navy small mb-1">
+                <label htmlFor="issue-create-3" className="form-label fw-semibold text-navy small mb-1">
                   Issue Occurrence Time <span className="text-danger">*</span>
                 </label>
                 <div className="input-group">
                   <span className="input-group-text bg-light text-muted">
                     <i className="bi bi-calendar-event"></i>
                   </span>
-                  <input
+                  <input id="issue-create-3"
                     type="datetime-local"
                     className={`form-control ${errors.occurrenceTime ? 'is-invalid' : ''}`}
                     value={occurrenceTime}
@@ -373,10 +373,10 @@ export const IssueFormPage: React.FC = () => {
 
               {/* 6. Issue Type (Front-end, Backend, Database, Hardware, Others) */}
               <div className="col-12 col-md-6">
-                <label className="form-label fw-semibold text-navy small mb-1">
+                <label htmlFor="issue-create-4" className="form-label fw-semibold text-navy small mb-1">
                   Issue Type <span className="text-danger">*</span>
                 </label>
-                <select
+                <select id="issue-create-4"
                   className={`form-select ${errors.issueType ? 'is-invalid' : ''}`}
                   value={issueType}
                   onChange={(e) => setIssueType(e.target.value)}
@@ -399,10 +399,10 @@ export const IssueFormPage: React.FC = () => {
               
               {/* 8. Issue Status (Open, In progress, Pending, On Hold, Escalated, Resolved) */}
               <div className="col-12 col-md-4">
-                <label className="form-label fw-semibold text-navy small mb-1">
+                <label htmlFor="issue-create-5" className="form-label fw-semibold text-navy small mb-1">
                   Issue Status <span className="text-danger">*</span>
                 </label>
-                <select
+                <select id="issue-create-5"
                   className={`form-select ${errors.status ? 'is-invalid' : ''}`}
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
@@ -420,10 +420,10 @@ export const IssueFormPage: React.FC = () => {
 
               {/* 9. Issue Priority (P0 – Critical, P1 – High, P2 – Moderate, P3 – Low, P4 – Negligible) */}
               <div className="col-12 col-md-4">
-                <label className="form-label fw-semibold text-navy small mb-1">
+                <label htmlFor="issue-create-6" className="form-label fw-semibold text-navy small mb-1">
                   Issue Priority <span className="text-danger">*</span>
                 </label>
-                <select
+                <select id="issue-create-6"
                   className={`form-select ${errors.priority ? 'is-invalid' : ''}`}
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
@@ -442,7 +442,7 @@ export const IssueFormPage: React.FC = () => {
               {/* 10. Assigned To (Dropdown from API /issues/developers) */}
               <div className="col-12 col-md-4">
                 <div className="d-flex align-items-center justify-content-between mb-1">
-                  <label className="form-label fw-semibold text-navy small mb-0">
+                  <label htmlFor="issue-create-7" className="form-label fw-semibold text-navy small mb-0">
                     Assigned To
                   </label>
                   {isLoadingDevelopers && (
@@ -452,7 +452,7 @@ export const IssueFormPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <select
+                <select id="issue-create-7"
                   className="form-select"
                   value={assignedTo}
                   onChange={handleDeveloperChange}
@@ -471,7 +471,7 @@ export const IssueFormPage: React.FC = () => {
             {/* 4. Issue Title with limit of 0/100 */}
             <div className="mb-3">
               <div className="d-flex align-items-center justify-content-between mb-1">
-                <label className="form-label fw-semibold text-navy small mb-0">
+                <label htmlFor="issue-create-8" className="form-label fw-semibold text-navy small mb-0">
                   Issue Title <span className="text-danger">*</span>
                 </label>
                 <span
@@ -481,7 +481,7 @@ export const IssueFormPage: React.FC = () => {
                   {title.length}/100
                 </span>
               </div>
-              <input
+              <input id="issue-create-8"
                 type="text"
                 maxLength={100}
                 className={`form-control ${errors.title ? 'is-invalid' : ''}`}
@@ -497,7 +497,7 @@ export const IssueFormPage: React.FC = () => {
             {/* 5. Issue Details with limit of 0/1000 */}
             <div className="mb-3">
               <div className="d-flex align-items-center justify-content-between mb-1">
-                <label className="form-label fw-semibold text-navy small mb-0">
+                <label htmlFor="issue-create-9" className="form-label fw-semibold text-navy small mb-0">
                   Issue Details <span className="text-danger">*</span>
                 </label>
                 <span
@@ -507,7 +507,7 @@ export const IssueFormPage: React.FC = () => {
                   {description.length}/1000
                 </span>
               </div>
-              <textarea
+              <textarea id="issue-create-9"
                 className={`form-control ${errors.description ? 'is-invalid' : ''}`}
                 rows={5}
                 maxLength={1000}
@@ -523,14 +523,14 @@ export const IssueFormPage: React.FC = () => {
             {/* 7. RCA (Root Cause Analysis - If available) */}
             <div className="mb-4">
               <div className="d-flex align-items-center justify-content-between mb-1">
-                <label className="form-label fw-semibold text-navy small mb-0">
+                <label htmlFor="issue-create-10" className="form-label fw-semibold text-navy small mb-0">
                   Root Cause Analysis (RCA)
                 </label>
                 <span className="badge bg-secondary-subtle text-secondary small fw-normal">
                   If available / Optional
                 </span>
               </div>
-              <textarea
+              <textarea id="issue-create-10"
                 className="form-control"
                 rows={3}
                 maxLength={1000}
@@ -544,7 +544,7 @@ export const IssueFormPage: React.FC = () => {
             <div className="d-flex align-items-center justify-content-end gap-2 pt-3 border-top">
               <button
                 type="button"
-                className="btn btn-outline-secondary rounded-pill px-4"
+                className="btn btn-outline-secondary rounded-2 px-4"
                 onClick={handleReset}
                 disabled={isSubmitting}
               >

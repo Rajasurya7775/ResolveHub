@@ -299,7 +299,7 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
   };
 
   return (
-    <div className="d-flex flex-column h-100 overflow-hidden">
+    <div className="issue-list-page d-flex flex-column">
       {/* 1. Reusable 6 Filters Bar */}
       <IssueTableFilters
         searchTerm={searchTerm}
@@ -335,18 +335,12 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
       {/* 2. Main Issues Table Card */}
       <div className="fixed-table-card flex-grow-1 min-h-0">
         {/* Sub-header Bar */}
-        <div className="px-3 py-1.5 border-bottom bg-light d-flex align-items-center justify-content-between flex-shrink-0">
+        <div className="px-3 py-2 border-bottom bg-white d-flex align-items-center justify-content-between gap-2 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <span className="small fw-semibold text-navy">{tableConfig.title}</span>
-            <span className="badge bg-primary text-white rounded-pill" style={{ fontSize: '0.68rem' }}>
-              {totalIssues} total issues
-            </span>
           </div>
 
           <div className="d-flex align-items-center gap-2">
-            <span className="small text-muted d-none d-md-inline" style={{ fontSize: '0.72rem' }}>
-              Logged in: <strong className="text-navy">{currentUser?.name}</strong> ({currentUser?.employeeId})
-            </span>
             <button
               type="button"
               className="btn btn-sm btn-outline-secondary py-0.5 px-2 rounded-2 d-inline-flex align-items-center gap-1"
@@ -371,11 +365,6 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
         />
 
         {/* 4. Table Pagination Footer */}
-        <div className="px-3 py-1.5 border-top bg-light d-flex align-items-center justify-content-between flex-shrink-0">
-          <span className="text-muted small" style={{ fontSize: '0.75rem' }}>
-            Showing {issues.length} of {totalIssues} issues (Page {currentPage} of {totalPages})
-          </span>
-
           <Pagination
             currentPage={currentPage}
             totalPages={totalPages}
@@ -383,8 +372,8 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
             onPageChange={handlePageChange}
             hasNext={hasNext}
             hasPrevious={hasPrevious}
+            isLoading={isLoading}
           />
-        </div>
       </div>
     </div>
   );

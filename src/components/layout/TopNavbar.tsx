@@ -80,7 +80,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ pageTitle, onToggleSidebar
     <header className="app-topbar d-flex align-items-center justify-content-between px-3 px-lg-4 bg-white">
       
       {/* ================= LEFT: Mobile Hamburger & Page Title ================= */}
-      <div className="d-flex align-items-center gap-2 flex-shrink-0">
+      <div className="d-flex align-items-center gap-2 min-w-0">
         {onToggleSidebar && (
           <button
             type="button"
@@ -91,20 +91,19 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ pageTitle, onToggleSidebar
             <i className="bi bi-list fs-5"></i>
           </button>
         )}
-        <h4 className="fw-bold text-navy mb-0 fs-5 text-truncate" style={{ maxWidth: '220px' }}>
+        <h1 className="fw-bold text-navy mb-0 fs-5 text-truncate">
           {pageTitle}
-        </h4>
+        </h1>
       </div>
 
       {/* ================= CENTER: Shift, Date & Live Time Widget (Matching Reference UI) ================= */}
       <div
-        className="d-flex align-items-center gap-2.5 gap-md-3 px-3 py-1.5 rounded-pill bg-white border shadow-2xs"
-        style={{ borderColor: '#e2e8f0', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.04)' }}
+        className="topbar-shift d-flex align-items-center gap-2 gap-md-3 px-2 py-1"
       >
         {/* 1. Current Shift Capsule & Shift Timing */}
         <div className="d-flex align-items-center gap-2">
           <span
-            className="badge rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5"
+            className="badge rounded-2 px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5"
             style={{
               backgroundColor: shiftStyles.bg,
               color: shiftStyles.text,

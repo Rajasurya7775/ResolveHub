@@ -45,16 +45,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
             type="button"
             className="btn btn-sm btn-link text-white-50 d-lg-none p-1"
             onClick={onCloseMobile}
+            aria-label="Close navigation"
           >
             <i className="bi bi-x-lg"></i>
           </button>
         </div>
 
         {/* Clean Nav Links */}
-        <nav className="flex-grow-1 px-1 py-3 overflow-y-auto">
-          <div className="px-3 mb-2 text-uppercase text-white-50 fw-semibold" style={{ fontSize: '0.66rem', letterSpacing: '1px' }}>
-            MENU
-          </div>
+        <nav className="flex-grow-1 px-1 py-3 overflow-y-auto" aria-label="Main navigation">
           {navLinks.map((link) => (
             <NavLink
               key={link.to}
