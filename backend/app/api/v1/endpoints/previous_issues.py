@@ -12,6 +12,7 @@ from app.core.audit_events import publish_audit_update
 
 from app.api.deps import get_current_user
 from app.core.dashboard_events import publish_dashboard_update
+from app.core.notification_events import publish_notification_updates
 from app.db.session import get_db
 from app.models import Project, User
 from app.schemas.audit_log import AuditHistory
@@ -149,13 +150,14 @@ async def edit_previous_issue(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    updated_issue, audit_changed = await run_in_threadpool(
+    updated_issue, audit_changed, recipients = await run_in_threadpool(
         update_issue,
         db=db,
         current_user=current_user,
         issue_id=issue_id,
         update_data=issue_data.model_dump(exclude_unset=True),
     )
+    await publish_notification_updates(request.app.state.dashboard_redis, recipients)
     if audit_changed:
         await publish_audit_update(request.app.state.dashboard_redis, issue_id)
     await publish_dashboard_update(request.app.state.dashboard_redis)

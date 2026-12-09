@@ -7,6 +7,7 @@ from sqlalchemy import DateTime, cast, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Issue, IssueMessage, User
+from app.services.notification_service import add_chat_notification
 
 
 MESSAGE_EDIT_WINDOW = timedelta(minutes=15)
@@ -16,9 +17,11 @@ def verify_issue_chat_access(
     db: Session,
     current_user: User,
     issue_id: UUID,
+    *,
+    for_update: bool = False,
 ) -> Issue:
 
-    issue = db.get(Issue, issue_id)
+    issue = db.get(Issue, issue_id, populate_existing=True, with_for_update=for_update)
 
     if issue is None:
         raise HTTPException(
@@ -117,23 +120,23 @@ def save_issue_message(
     current_user: User,
     issue_id: UUID,
     markdown: str,
-):
-    issue = verify_issue_chat_access(db, current_user, issue_id)
+) -> tuple[dict, set[int]]:
     markdown = validate_message_markdown(markdown)
 
-    message = IssueMessage(
-        issue_id=issue.issue_id,
-        sender=current_user,
-        markdown=markdown,
-        attachments=[],
-    )
-
     try:
+        issue = verify_issue_chat_access(db, current_user, issue_id, for_update=True)
+        message = IssueMessage(
+            issue_id=issue.issue_id,
+            sender=current_user,
+            markdown=markdown,
+            attachments=[],
+        )
         db.add(message)
         db.flush()
+        recipients = add_chat_notification(db, issue, current_user.user_id, message.id)
         result = format_message(message)
         db.commit()
-        return result
+        return result, recipients
 
     except Exception:
         db.rollback()

@@ -21,6 +21,7 @@ from app.services.issue_message_service import (
     validate_message_markdown,
     verify_issue_chat_access,
 )
+from app.services.notification_service import add_chat_notification
 
 logger = logging.getLogger(__name__)
 STORAGE_ERRORS = (BotoCoreError, ClientError)
@@ -28,7 +29,7 @@ STORAGE_ERRORS = (BotoCoreError, ClientError)
 
 def create_attachment_message(
     db: Session, user: User, issue_id: UUID, markdown: str, files: list[UploadFile]
-):
+) -> tuple[dict, set[int]]:
     verify_issue_chat_access(db, user, issue_id)
     if not 1 <= len(files) <= MAX_ATTACHMENTS:
         raise HTTPException(422, "Provide between one and five attachments")
@@ -60,19 +61,20 @@ def create_attachment_message(
         ).all()
         if len(pending) != len(keys):
             raise HTTPException(503, "Attachment upload expired")
-        verify_issue_chat_access(db, user, issue_id)
+        for attachment, file in zip(attachments, files, strict=True):
+            storage.upload(attachment.object_key, file.file, attachment.content_type, attachment.file_size)
+        issue = verify_issue_chat_access(db, user, issue_id, for_update=True)
         message = IssueMessage(
             issue_id=issue_id, sender=user, markdown=markdown, attachments=attachments
         )
         db.add(message)
         db.flush()
-        for attachment, file in zip(attachments, files, strict=True):
-            storage.upload(attachment.object_key, file.file, attachment.content_type, attachment.file_size)
+        recipients = add_chat_notification(db, issue, user.user_id, message.id)
         for job in pending:
             db.delete(job)
         response = format_message(message)
         db.commit()
-        return response
+        return response, recipients
     except Exception as exc:
         db.rollback()
         try_cleanup(

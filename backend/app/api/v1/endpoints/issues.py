@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_roles
 from app.core.enums import Role, AccountStatus
 from app.core.dashboard_events import publish_dashboard_update
+from app.core.notification_events import publish_notification_updates
+from app.services.notification_service import add_assignment_notifications
 from app.db.session import get_db
 from app.models import Issue, Project, User
 from app.schemas.issue import (
@@ -177,6 +179,7 @@ async def create_issue(
         if new_issue.assigned_to is not None:
             new_issue.assigned_at = new_issue.issue_created_at
 
+        recipients = add_assignment_notifications(db, new_issue, current_user.user_id)
         db.commit()
         db.refresh(new_issue)
 
@@ -189,6 +192,7 @@ async def create_issue(
             detail="Unable to create issue. Please try again.",
         )
 
+    await publish_notification_updates(request.app.state.dashboard_redis, recipients)
     await publish_dashboard_update(request.app.state.dashboard_redis)
 
     return new_issue

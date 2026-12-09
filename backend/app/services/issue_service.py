@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import AuditLog, Issue, Project, User
 from app.schemas.issue import IssueUpdate
+from app.services.notification_service import add_assignment_notifications
 
 
 def _role_value(user):
@@ -65,7 +66,7 @@ def update_issue(
     current_user: User,
     issue_id: UUID,
     update_data: dict
-) -> tuple[Issue, bool]:
+) -> tuple[Issue, bool, set[int]]:
     _get_authorized_user(current_user)
 
     try:
@@ -210,6 +211,9 @@ def update_issue(
                     )
                 )
 
+        recipients = set()
+        if "assigned_to" in original and original["assigned_to"] != issue.assigned_to:
+            recipients = add_assignment_notifications(db, issue, current_user.user_id)
         db.commit()
 
     except HTTPException:
@@ -223,7 +227,7 @@ def update_issue(
             detail="Unable to update issue."
         )
 
-    return _get_issue(db, issue_id), audit_changed
+    return _get_issue(db, issue_id), audit_changed, recipients
 
 
 def delete_issue(

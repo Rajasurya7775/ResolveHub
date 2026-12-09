@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import AccountStatus
 from app.core.security import decode_access_token
 from app.core.chat_websocket_manager import chat_manager
+from app.core.notification_events import publish_notification_updates
 from app.db.session import get_db
 from app.models import User
 from app.services.issue_message_service import (
@@ -122,20 +123,11 @@ async def issue_chat_websocket(
 
             try:
                 # 4. Save message in PostgreSQL
-                saved_message = save_issue_message(
+                saved_message, recipients = save_issue_message(
                     db=db,
                     current_user=current_user,
                     issue_id=issue_id,
                     markdown=markdown,
-                )
-
-                # 5. Broadcast to both chat participants
-                await chat_manager.broadcast(
-                    issue_id,
-                    {
-                        "event": "new_message",
-                        "data": saved_message,
-                    },
                 )
 
             except HTTPException as exc:
@@ -152,6 +144,14 @@ async def issue_chat_websocket(
                     "event": "error",
                     "message": "Unable to send message",
                 })
+            else:
+                try:
+                    await chat_manager.broadcast(
+                        issue_id, {"event": "new_message", "data": saved_message}
+                    )
+                except Exception:
+                    logger.exception("Message saved, but chat broadcast failed")
+                await publish_notification_updates(websocket.app.state.dashboard_redis, recipients)
 
     except WebSocketDisconnect:
         logger.info(

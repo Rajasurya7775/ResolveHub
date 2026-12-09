@@ -1,4 +1,4 @@
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 import pytest
 from fastapi import FastAPI
@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.v1.router import api_router
 from app.core.dashboard_events import DASHBOARD_CHANNEL, DASHBOARD_UPDATED
+from app.core.notification_events import NOTIFICATIONS_UPDATED, notification_channel
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.session import get_db
@@ -116,9 +117,50 @@ def test_developer_creation_uses_authenticated_assignee_and_existing_visibility(
         assert [item["issue_id"] for item in my_issues.json()["items"]] == expected
         dashboard = client.get("/api/v1/dashboard/summary", headers=headers)
         assert dashboard.json()["total_logged_issues"] == len(expected)
-    client.app.state.dashboard_redis.publish.assert_awaited_once_with(
-        DASHBOARD_CHANNEL, DASHBOARD_UPDATED
-    )
+    assert client.app.state.dashboard_redis.publish.await_args_list == [
+        call(notification_channel(1), NOTIFICATIONS_UPDATED),
+        call(DASHBOARD_CHANNEL, DASHBOARD_UPDATED),
+    ]
+
+
+def test_reading_chat_clears_only_displayed_messages_for_the_recipient(issue_creation):
+    client = issue_creation
+    issue = create_issue(client, 1, assigned_to=2).json()
+    issue_id = issue["issue_id"]
+    messages_url = f"/api/v1/my-issues/{issue_id}/messages"
+    notifications_url = "/api/v1/notifications"
+    chat_read_url = f"{notifications_url}/issues/{issue_id}/chat-read"
+
+    first = client.post(messages_url, headers=auth(1), json={"markdown": "First"})
+    second = client.post(messages_url, headers=auth(1), json={"markdown": "Second"})
+    assert first.status_code == second.status_code == 201
+
+    payload = {"message_ids": [first.json()["id"]]}
+    assert client.post(chat_read_url, headers=auth(1), json=payload).status_code == 204
+    assert client.get(f"{notifications_url}/unread-count", headers=auth(2)).json() == {
+        "unread_count": 3,
+    }
+    assert client.post(chat_read_url, headers=auth(2), json=payload).status_code == 204
+    assert client.post(chat_read_url, headers=auth(2), json=payload).status_code == 204
+    assert client.get(f"{notifications_url}/unread-count", headers=auth(2)).json() == {
+        "unread_count": 2,
+    }
+    items = client.get(notifications_url, headers=auth(2)).json()
+    assert [(item["message_id"], item["read_at"] is not None) for item in items] == [
+        (second.json()["id"], False),
+        (first.json()["id"], True),
+        (None, False),
+    ]
+
+    assignment_read_url = f"{notifications_url}/issues/{issue_id}/assignment-read"
+    assert client.post(assignment_read_url, headers=auth(1)).status_code == 204
+    assert client.post(assignment_read_url, headers=auth(2)).status_code == 204
+    items = client.get(notifications_url, headers=auth(2)).json()
+    assert [(item["type"], item["read_at"] is not None) for item in items] == [
+        ("chat_message", False),
+        ("chat_message", True),
+        ("issue_assigned", True),
+    ]
 
 
 def test_developer_creation_rejects_invalid_selection_and_reassignment(issue_creation):

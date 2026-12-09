@@ -48,6 +48,7 @@ from app.services.issue_message_service import (
 
 from app.api.deps import get_current_user
 from app.core.dashboard_events import publish_dashboard_update
+from app.core.notification_events import publish_notification_updates
 from app.core.chat_websocket_manager import chat_manager
 
 
@@ -170,11 +171,12 @@ def read_my_issue_messages(
 async def send_my_issue_message(
     issue_id: UUID,
     message_data: IssueMessageCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     # Save message in PostgreSQL
-    saved_message = save_issue_message(
+    saved_message, recipients = save_issue_message(
         db=db,
         current_user=current_user,
         issue_id=issue_id,
@@ -196,6 +198,7 @@ async def send_my_issue_message(
             "Message saved, but chat broadcast failed"
         )
 
+    await publish_notification_updates(request.app.state.dashboard_redis, recipients)
     return saved_message
 
 
@@ -265,7 +268,7 @@ async def send_attachment_message(
             or not isinstance(markdown, str)
         ):
             raise HTTPException(422, "Use files for uploads and markdown for optional text")
-        message = await run_in_threadpool(
+        message, recipients = await run_in_threadpool(
             create_attachment_message, db, current_user, issue_id, markdown, files
         )
     finally:
@@ -274,6 +277,7 @@ async def send_attachment_message(
         await chat_manager.broadcast(issue_id, {"event": "new_message", "data": message})
     except Exception:
         logger.exception("Attachment message saved, but chat broadcast failed")
+    await publish_notification_updates(request.app.state.dashboard_redis, recipients)
     return message
 
 
@@ -357,13 +361,14 @@ async def edit_my_issue(
         )
 
     # Database update and commit happen inside the service
-    updated_issue, audit_changed = update_issue(
+    updated_issue, audit_changed, recipients = update_issue(
         db=db,
         current_user=current_user,
         issue_id=issue_id,
         update_data=update_data,
     )
 
+    await publish_notification_updates(request.app.state.dashboard_redis, recipients)
     if audit_changed:
         await publish_audit_update(request.app.state.dashboard_redis, issue_id)
     await publish_dashboard_update(request.app.state.dashboard_redis)
