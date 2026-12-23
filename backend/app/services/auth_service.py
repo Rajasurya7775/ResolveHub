@@ -1,29 +1,26 @@
-from app.core.security import (
-    create_access_token,
-    verify_password,
-)
+from fastapi import HTTPException, status
+from pydantic import EmailStr, TypeAdapter, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.security import verify_password
+from app.models import User
+
+email_address = TypeAdapter(EmailStr)
 
 
-def authenticate_user(user, password: str):
-    """
-    Authenticate a user using the supplied password.
+def authenticate_user(db: Session, identifier: str, password: str) -> User:
+    user = None
+    if "\x00" not in identifier:
+        try:
+            email = email_address.validate_python(identifier)
+        except ValidationError:
+            match = User.employee_id == identifier
+        else:
+            match = User.email == email.lower()
+        user = db.execute(select(User).where(match)).scalar_one_or_none()
 
-    Returns the user if authentication succeeds; otherwise, returns None.
-    The user object must have a hashed_password attribute.
-    """
-    if user is None:
-        return None
-
-    if not verify_password(password, user.hashed_password):
-        return None
+    if user is None or not verify_password(password, user.password_hash):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
 
     return user
-
-
-def generate_user_token(user) -> str:
-    """
-    Generate a JWT access token for an authenticated user.
-
-    The user object must have an id attribute.
-    """
-    return create_access_token(subject=str(user.id))
