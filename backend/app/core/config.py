@@ -1,4 +1,13 @@
 import os
+from datetime import timedelta
+
+
+def get_notification_retention() -> tuple[timedelta, int]:
+    days = int(os.getenv("NOTIFICATION_TTL_DAYS", "3"))
+    interval = int(os.getenv("NOTIFICATION_CLEANUP_INTERVAL_SECONDS", "3600"))
+    if days <= 0 or interval <= 0:
+        raise ValueError("Notification retention days and cleanup interval must be positive")
+    return timedelta(days=days), interval
 
 
 def get_redis_url() -> str:

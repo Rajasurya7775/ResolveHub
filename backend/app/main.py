@@ -7,7 +7,8 @@ from redis.asyncio import Redis
 
 from app.api.v1.router import api_router
 from app.api.v1.endpoints.issue_chat_ws import issue_chat_websocket
-from app.core.config import get_redis_url
+from app.core.config import get_notification_retention, get_redis_url
+from app.services.notification_cleanup import run_notification_cleanup
 from app.services.issue_attachment_service import run_attachment_cleanup
 
 
@@ -17,13 +18,19 @@ async def lifespan(app: FastAPI):
         get_redis_url(), socket_connect_timeout=2, socket_timeout=3
     ) as redis:
         app.state.dashboard_redis = redis
-        cleanup_task = asyncio.create_task(run_attachment_cleanup())
+        ttl, interval = get_notification_retention()
+        tasks = [
+            asyncio.create_task(run_attachment_cleanup()),
+            asyncio.create_task(run_notification_cleanup(redis, ttl, interval)),
+        ]
         try:
             yield
         finally:
-            cleanup_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await cleanup_task
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
+                with suppress(asyncio.CancelledError):
+                    await task
 
 
 # 1. Create FastAPI application

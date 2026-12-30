@@ -10,6 +10,7 @@ from app.db.base import Base
 class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
+        Index("ix_notifications_created_at", "created_at"),
         UniqueConstraint("message_id", "recipient_id", name="uq_notification_message_recipient"),
         Index("ix_notifications_recipient_id_id", "recipient_id", "id"),
         Index("ix_notifications_recipient_read", "recipient_id", "read_at"),
