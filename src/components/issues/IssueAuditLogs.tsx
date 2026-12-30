@@ -37,7 +37,7 @@ export function IssueAuditLogs({ issueId, scope }: { issueId: string; scope: Iss
   }, [issueId, scope, attempt]);
 
   return (
-    <div id="issue-audit-logs" className="flex-grow-1 min-h-0 overflow-y-auto bg-light p-3 small">
+    <div id="issue-audit-logs" className="flex-grow-1 flex-basis-0 min-h-0 overflow-y-auto overscroll-contain bg-light p-3 small">
       {loading ? (
         <p className="text-secondary text-center py-3 mb-0" role="status">Loading audit logs…</p>
       ) : error ? (
