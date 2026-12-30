@@ -1147,7 +1147,14 @@ export function normalizeDiscussionMessage(m: any, defaultIssueId: string): Disc
     updatedAt: updatedAt || undefined,
     isEdited,
     timestamp,
-    attachment: m.attachment,
+    attachments: (Array.isArray(m.attachments) ? m.attachments : m.attachment ? [m.attachment] : undefined)
+      ?.map((attachment: any) => ({
+        id: attachment.attachment_id != null || attachment.id != null
+          ? String(attachment.attachment_id ?? attachment.id)
+          : undefined,
+        name: attachment.file_name ?? attachment.name ?? 'Attachment',
+        size: attachment.file_size ?? attachment.size
+      })),
     reaction: m.reaction
   };
 }
@@ -1224,9 +1231,30 @@ export async function apiSendMessage(
   issueId: string,
   message: string,
   senderId?: string,
-  senderName?: string
+  senderName?: string,
+  attachments: File[] = []
 ): Promise<{ success: boolean; message?: DiscussionMessage; error?: string }> {
   try {
+    if (attachments.length) {
+      const body = new FormData();
+      attachments.forEach((file) => body.append('files', file));
+      if (message) body.append('markdown', message);
+
+      const headers = new Headers(getAuthHeaders());
+      headers.delete('Content-Type');
+      const response = await fetch(messageAttachmentsUrl(issueId), { method: 'POST', headers, body });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const detail = data?.detail || data?.message || `Failed to send attachment (${response.status}).`;
+        return { success: false, error: typeof detail === 'string' ? detail : JSON.stringify(detail) };
+      }
+      const item = Array.isArray(data) ? data[data.length - 1] : (data?.data || data);
+      if (item?.id == null || !Array.isArray(item.attachments)) {
+        return { success: false, error: 'The server did not return the sent attachment message.' };
+      }
+      return { success: true, message: normalizeDiscussionMessage(item, issueId) };
+    }
+
     // Resolve integer sender_id if available from user session
     let numericSenderId: number | undefined;
     if (senderId && !isNaN(Number(senderId))) {
@@ -1341,6 +1369,19 @@ export async function apiSendMessage(
       error: err?.message || 'Network error while sending message.'
     };
   }
+}
+
+function messageAttachmentsUrl(issueId: string): string {
+  return `${API_BASE_URL}/my-issues/${encodeURIComponent(issueId)}/messages/attachments`;
+}
+
+export async function apiDownloadMessageAttachment(issueId: string, attachmentId: string): Promise<Blob> {
+  const response = await fetch(
+    `${messageAttachmentsUrl(issueId)}/${encodeURIComponent(attachmentId)}?download=true`,
+    { headers: getAuthHeaders() }
+  );
+  if (!response.ok) throw new Error(`Could not download attachment (${response.status}).`);
+  return response.blob();
 }
 
 /**

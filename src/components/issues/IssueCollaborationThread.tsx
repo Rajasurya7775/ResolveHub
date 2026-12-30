@@ -1,15 +1,19 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DiscussionMessage } from '../../types/issue';
+import { DiscussionAttachment, DiscussionMessage } from '../../types/issue';
+import { apiDownloadMessageAttachment } from '../../services/api/issueService';
 import { User } from '../../types/user';
 
 const MESSAGE_EDIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_ATTACHMENTS = 5;
 
 export interface IssueCollaborationThreadProps {
   messages: DiscussionMessage[];
   currentUser: User | null;
   messageText: string;
   onMessageTextChange: (value: string) => void;
+  messageAttachments: File[];
+  onMessageAttachmentsChange: (files: File[]) => void;
   onSendMessage: (e: React.FormEvent) => void;
   onEditMessage?: (messageId: string, updatedText: string) => Promise<{ success: boolean; error?: string }>;
   isLoading: boolean;
@@ -152,6 +156,8 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
   currentUser,
   messageText,
   onMessageTextChange,
+  messageAttachments,
+  onMessageAttachmentsChange,
   onSendMessage,
   onEditMessage,
   isLoading,
@@ -162,7 +168,31 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
   onRetryFetch,
   onDismissSendError
 }) => {
-  const chatBottomRef = useRef<HTMLDivElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const downloadAttachment = async (issueId: string, attachment: DiscussionAttachment) => {
+    if (!attachment.id || downloadingId) return;
+    setDownloadingId(attachment.id);
+    setDownloadError(null);
+    try {
+      const file = await apiDownloadMessageAttachment(issueId, attachment.id);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setDownloadError(`Could not download "${attachment.name}". Please try again.`);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   const messageListRef = useRef<HTMLDivElement>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
 
@@ -183,7 +213,8 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const messageList = messageListRef.current;
+    if (messageList) messageList.scrollTop = messageList.scrollHeight;
   }, [messages.length]);
 
   // Automatically expire 15-minute edit eligibility in real time
@@ -717,24 +748,40 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
                       >
                         {msg.markdown || msg.message}
 
-                        {msg.attachment && (
-                          <div className="mt-2">
-                            <div
-                              className="d-inline-flex align-items-center gap-2 px-2.5 py-1 rounded-pill border"
-                              style={{
-                                backgroundColor: isSender ? 'rgba(255,255,255,0.16)' : '#f8fafc',
-                                borderColor: isSender ? 'rgba(255,255,255,0.35)' : '#cbd5e1',
-                                fontSize: '0.78rem'
-                              }}
-                            >
-                              <i className="bi bi-paperclip"></i>
-                              <span className="fw-medium text-truncate" style={{ maxWidth: '180px' }}>
-                                {msg.attachment.name}
-                              </span>
-                              {msg.attachment.size && <span className="opacity-75">({msg.attachment.size})</span>}
+                        {msg.attachments?.map((attachment, index) => (
+                          <div
+                            key={attachment.id ?? index}
+                            className={`d-flex align-items-center gap-2 p-2 rounded-3 ${index > 0 || msg.markdown || msg.message ? 'mt-2' : ''}`}
+                            style={{
+                              width: 'min(240px, 100%)',
+                              backgroundColor: isSender ? 'rgba(0,0,0,0.14)' : '#f1f5f9'
+                            }}
+                          >
+                            <i className="bi bi-file-earmark flex-shrink-0" aria-hidden="true" />
+                            <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                              <div className="fw-semibold" style={{ overflowWrap: 'anywhere' }}>
+                                {attachment.name}
+                              </div>
+                              {attachment.size != null && (
+                                <div className="small opacity-75">
+                                  {typeof attachment.size === 'number' ? `${attachment.size.toLocaleString()} B` : attachment.size}
+                                </div>
+                              )}
                             </div>
+                            {attachment.id && (
+                              <button
+                                type="button"
+                                className="btn btn-sm text-reset rounded-circle flex-shrink-0 p-1"
+                                aria-label={`Download ${attachment.name}`}
+                                title="Download attachment"
+                                onClick={() => void downloadAttachment(msg.issueId, attachment)}
+                                disabled={downloadingId !== null}
+                              >
+                                <i className="bi bi-download" aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
-                        )}
+                        ))}
                       </div>
                     )}
 
@@ -790,7 +837,6 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
             );
           })
         )}
-        <div ref={chatBottomRef} />
       </div>
 
       {contextMenuNode}
@@ -815,13 +861,61 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
 
       {/* Bottom Message Composer */}
       <div className="p-2.5 p-sm-3 bg-white border-top flex-shrink-0">
+        {downloadError && <div className="small text-danger mb-2" role="alert">{downloadError}</div>}
         <form onSubmit={onSendMessage}>
+          {attachmentError && <div className="small text-danger mb-2" role="alert">{attachmentError}</div>}
+          {messageAttachments.map((attachment, index) => (
+            <div className="d-flex align-items-center gap-2 mb-2 px-2 small" key={index}>
+              <i className="bi bi-paperclip" aria-hidden="true" />
+              <span className="text-truncate" title={attachment.name}>{attachment.name}</span>
+              <button
+                type="button"
+                className="btn-close flex-shrink-0"
+                aria-label={`Remove ${attachment.name} from draft`}
+                onClick={() => {
+                  setAttachmentError(null);
+                  onMessageAttachmentsChange(messageAttachments.filter((_, fileIndex) => fileIndex !== index));
+                }}
+                disabled={isSending}
+              />
+            </div>
+          ))}
           <div
             className="d-flex align-items-center gap-2 rounded-pill px-3 py-1 bg-white"
             style={{ border: '1px solid #cbd5e1' }}
           >
             <input
+              ref={attachmentInputRef}
+              type="file"
+              multiple
+              hidden
+              disabled={isSending}
+              onChange={(e) => {
+                const files = Array.from(e.currentTarget.files ?? []);
+                e.currentTarget.value = '';
+                if (!files.length) return;
+                const selected = [...messageAttachments, ...files];
+                if (selected.length > MAX_ATTACHMENTS) {
+                  setAttachmentError(`You can attach up to ${MAX_ATTACHMENTS} files per message.`);
+                  return;
+                }
+                setAttachmentError(null);
+                onMessageAttachmentsChange(selected);
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-sm border-0 text-secondary flex-shrink-0"
+              aria-label="Attach a file"
+              title="Attach a file"
+              onClick={() => attachmentInputRef.current?.click()}
+              disabled={isSending}
+            >
+              <i className="bi bi-paperclip" aria-hidden="true" />
+            </button>
+            <input
               type="text"
+              aria-label="Message"
               className="form-control border-0 bg-transparent shadow-none px-1 small text-navy"
               placeholder="Type a message to collaborate..."
               value={messageText}
@@ -834,7 +928,8 @@ export const IssueCollaborationThread: React.FC<IssueCollaborationThreadProps> =
               type="submit"
               className="btn btn-primary rounded-circle d-flex align-items-center justify-content-center p-0 flex-shrink-0 border-0 shadow-sm"
               style={{ width: '34px', height: '34px', backgroundColor: '#0d6efd' }}
-              disabled={!messageText.trim() || isSending}
+              disabled={(!messageText.trim() && !messageAttachments.length) || isSending}
+              aria-label="Send message"
               title="Send message"
             >
               {isSending ? (

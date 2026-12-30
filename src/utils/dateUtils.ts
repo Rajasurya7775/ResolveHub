@@ -1,3 +1,7 @@
+export function formatDurationMinutes(minutes: number): string {
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 export function formatDate(dateStr: string): string {
   try {
     const d = new Date(dateStr);

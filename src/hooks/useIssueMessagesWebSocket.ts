@@ -254,6 +254,7 @@ export function useIssueMessagesWebSocket(options: UseIssueMessagesWebSocketOpti
           const hasChatPayload =
             Boolean(item) &&
             (typeof item.markdown === 'string' ||
+              (item.id != null && Array.isArray(item.attachments) && item.attachments.length > 0) ||
               ((typeof item.message === 'string' || typeof item.text === 'string') &&
                 (item.id != null || item.sender_id != null || item.senderId != null || item.sender_name != null || item.senderName != null)));
 

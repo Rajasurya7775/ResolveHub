@@ -44,6 +44,12 @@ export interface DeveloperItem {
   email?: string;
 }
 
+export interface DiscussionAttachment {
+  id?: string;
+  name: string;
+  size?: number | string;
+}
+
 export interface DiscussionMessage {
   id: string;
   issueId: string;
@@ -56,11 +62,7 @@ export interface DiscussionMessage {
   updatedAt?: string;
   isEdited?: boolean;
   timestamp: string;
-  attachment?: {
-    name: string;
-    size?: string;
-    url?: string;
-  };
+  attachments?: DiscussionAttachment[];
   reaction?: string;
 }
 
