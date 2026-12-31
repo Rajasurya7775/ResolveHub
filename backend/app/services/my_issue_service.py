@@ -17,6 +17,7 @@ def get_my_issues(
     issue_status: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    scope: str | None = None,
     page: int = 1,
     page_size: int = 10,
 ):
@@ -37,23 +38,23 @@ def get_my_issues(
         .options(joinedload(Issue.project))
     )
 
-    # Role-based issue filtering
-    if role in ("SUPPORT", "SUPPORTER"):
-        # Supporter sees issues raised by them
-        query = query.where(
-            Issue.issue_created_by == current_user.user_id
-        )
-
-    elif role == "DEVELOPER":
-        # Developer sees issues assigned to them
-        query = query.where(
-            Issue.assigned_to == current_user.user_id
-        )
-
-    else:
+    if role not in ("SUPPORT", "SUPPORTER", "DEVELOPER"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to view these issues",
+        )
+
+    # Preserve the current default while allowing role pages to request either
+    # side of an issue explicitly (Developer My Issues and Supporter Assigned).
+    requested_scope = scope or ("created" if role in ("SUPPORT", "SUPPORTER") else "assigned")
+    if requested_scope == "created":
+        query = query.where(Issue.issue_created_by == current_user.user_id)
+    elif requested_scope == "assigned":
+        query = query.where(Issue.assigned_to == current_user.user_id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Scope must be 'created' or 'assigned'.",
         )
 
     # Search by issue number or title

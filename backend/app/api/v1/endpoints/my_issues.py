@@ -2,6 +2,7 @@
 from datetime import date
 from uuid import UUID
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
@@ -46,8 +47,9 @@ from app.services.issue_message_service import (
     verify_issue_chat_access,
 )
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_roles
 from app.core.dashboard_events import publish_dashboard_update
+from app.core.enums import Role
 from app.core.notification_events import publish_notification_updates
 from app.core.chat_websocket_manager import chat_manager
 
@@ -56,10 +58,61 @@ router = APIRouter(
     prefix="/my-issues",
     tags=["My Issues"],
 )
+role_issue_router = APIRouter(tags=["Role issue lists"])
 router.include_router(audit_sse_router)
 router.include_router(time_logs_router)
 
 logger = logging.getLogger(__name__)
+
+
+class IssueListFilters:
+    def __init__(
+        self,
+        search: str | None = Query(default=None),
+        project_name: str | None = Query(default=None),
+        issue_type: str | None = Query(default=None),
+        shift: str | None = Query(default=None),
+        issue_status: str | None = Query(default=None),
+        date_from: date | None = Query(default=None),
+        date_to: date | None = Query(default=None),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=10, ge=1, le=100),
+    ):
+        self.search = search
+        self.project_name = project_name
+        self.issue_type = issue_type
+        self.shift = shift
+        self.issue_status = issue_status
+        self.date_from = date_from
+        self.date_to = date_to
+        self.page = page
+        self.page_size = page_size
+
+
+def _issue_list_response(
+    db: Session, current_user: User, filters: IssueListFilters, scope: str | None
+):
+    issues, total = get_my_issues(
+        db=db,
+        current_user=current_user,
+        search=filters.search,
+        project_name=filters.project_name,
+        issue_type=filters.issue_type,
+        shift=filters.shift,
+        issue_status=filters.issue_status,
+        date_from=filters.date_from,
+        date_to=filters.date_to,
+        scope=scope,
+        page=filters.page,
+        page_size=filters.page_size,
+    )
+    return {
+        "items": issues,
+        "total": total,
+        "page": filters.page,
+        "page_size": filters.page_size,
+        "total_pages": (total + filters.page_size - 1) // filters.page_size,
+    }
 
 
 # --------------------------------------------------
@@ -79,41 +132,38 @@ def get_my_issue_projects(
 # --------------------------------------------------
 @router.get("", response_model=IssueListResponse)
 def read_my_issues(
-    search: str | None = Query(default=None),
-    project_name: str | None = Query(default=None),
-    issue_type: str | None = Query(default=None),
-    shift: str | None = Query(default=None),
-    issue_status: str | None = Query(default=None),
-    date_from: date | None = Query(default=None),
-    date_to: date | None = Query(default=None),
-
-    page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=10, ge=1, le=100),
-
+    scope: Literal["created", "assigned"] | None = Query(default=None),
+    filters: IssueListFilters = Depends(),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    issues, total = get_my_issues(
-        db=db,
-        current_user=current_user,
-        search=search,
-        project_name=project_name,
-        issue_type=issue_type,
-        shift=shift,
-        issue_status=issue_status,
-        date_from=date_from,
-        date_to=date_to,
-        page=page,
-        page_size=page_size,
-    )
+    return _issue_list_response(db, current_user, filters, scope)
 
-    return {
-        "items": issues,
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "total_pages": (total + page_size - 1) // page_size,
-    }
+
+@role_issue_router.get(
+    "/developer/my-issues",
+    response_model=IssueListResponse,
+    dependencies=[Depends(require_roles(Role.DEVELOPER))],
+)
+def read_developer_my_issues(
+    filters: IssueListFilters = Depends(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _issue_list_response(db, current_user, filters, "created")
+
+
+@role_issue_router.get(
+    "/supporter/assigned-issues",
+    response_model=IssueListResponse,
+    dependencies=[Depends(require_roles(Role.SUPPORTER))],
+)
+def read_supporter_assigned_issues(
+    filters: IssueListFilters = Depends(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _issue_list_response(db, current_user, filters, "assigned")
 
 
 # --------------------------------------------------

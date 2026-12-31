@@ -96,7 +96,7 @@ def test_supporter_creation_preserves_assignment_and_dropdown(issue_creation):
     assert create_issue(client, 1, assigned_to=6).status_code == 400
 
 
-def test_developer_creation_uses_authenticated_assignee_and_existing_visibility(issue_creation):
+def test_developer_creation_uses_developer_creator_and_supporter_assignee(issue_creation):
     client = issue_creation
     dropdown = client.get(f"{ISSUES_URL}/supporters", headers=auth(2))
     assert dropdown.json() == [
@@ -109,14 +109,39 @@ def test_developer_creation_uses_authenticated_assignee_and_existing_visibility(
     created = create_issue(client, 2, supporter_id=1, issue_created_by=6)
     assert created.status_code == 201
     issue = created.json()
-    assert (issue["issue_created_by"], issue["assigned_to"]) == (1, 2)
+    assert (issue["issue_created_by"], issue["assigned_to"]) == (2, 1)
     assert issue["assigned_at"] == issue["issue_created_at"]
-    for user_id, expected in ((1, [issue["issue_id"]]), (2, [issue["issue_id"]]), (4, []), (6, [])):
-        headers = auth(user_id)
-        my_issues = client.get("/api/v1/my-issues", headers=headers)
-        assert [item["issue_id"] for item in my_issues.json()["items"]] == expected
-        dashboard = client.get("/api/v1/dashboard/summary", headers=headers)
-        assert dashboard.json()["total_logged_issues"] == len(expected)
+
+    # Defaults preserve existing pages: Supporter My Issues uses created_by,
+    # Developer Assigned Issues uses assigned_to.
+    assert client.get("/api/v1/my-issues", headers=auth(1)).json()["items"] == []
+    assert client.get("/api/v1/my-issues", headers=auth(2)).json()["items"] == []
+
+    supporter_assigned = client.get(
+        "/api/v1/my-issues?scope=assigned", headers=auth(1)
+    )
+    developer_created = client.get(
+        "/api/v1/my-issues?scope=created", headers=auth(2)
+    )
+    assert [item["issue_id"] for item in supporter_assigned.json()["items"]] == [issue["issue_id"]]
+    assert [item["issue_id"] for item in developer_created.json()["items"]] == [issue["issue_id"]]
+    named_supporter_page = client.get(
+        "/api/v1/supporter/assigned-issues", headers=auth(1)
+    )
+    named_developer_page = client.get(
+        "/api/v1/developer/my-issues", headers=auth(2)
+    )
+    assert [item["issue_id"] for item in named_supporter_page.json()["items"]] == [issue["issue_id"]]
+    developer_item = named_developer_page.json()["items"][0]
+    assert developer_item["assigned_to"] == 1
+    assert developer_item["assigned_to_name"] == "Surya"
+    assert developer_item["assigned_at"] == issue["assigned_at"]
+    assert client.get("/api/v1/supporter/assigned-issues", headers=auth(2)).status_code == 403
+    assert client.get("/api/v1/developer/my-issues", headers=auth(1)).status_code == 403
+
+    assert client.get("/api/v1/my-issues?scope=created", headers=auth(1)).json()["items"] == []
+    assert client.get("/api/v1/my-issues?scope=assigned", headers=auth(2)).json()["items"] == []
+    assert client.get("/api/v1/my-issues?scope=assigned", headers=auth(4)).json()["items"] == []
     assert client.app.state.dashboard_redis.publish.await_args_list == [
         call(notification_channel(1), NOTIFICATIONS_UPDATED),
         call(DASHBOARD_CHANNEL, DASHBOARD_UPDATED),

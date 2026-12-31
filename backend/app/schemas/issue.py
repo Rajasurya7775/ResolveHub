@@ -61,7 +61,9 @@ class IssueListItem(BaseModel):
     issue_title: str
     issue_type: str
     issue_status: str
+    assigned_to: int | None = None
     assigned_to_name: str | None
+    assigned_at: datetime | None = None
     issue_created_at: datetime
     issue_shift: str | None
 

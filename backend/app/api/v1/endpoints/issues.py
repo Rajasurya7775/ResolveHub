@@ -32,6 +32,11 @@ require_developer = require_roles(Role.DEVELOPER)
 SUPPORTER_ROLES = (Role.SUPPORTER, "SUPPORT")
 
 
+def _role_value(user: User) -> str:
+    role = getattr(user.role, "value", user.role)
+    return str(role).strip().upper()
+
+
 # --------------------------------------------------
 # GET: Load active projects
 # --------------------------------------------------
@@ -113,11 +118,11 @@ async def create_issue(
 
     created_by = current_user.user_id
     assigned_to = issue_data.assigned_to
-    if current_user.role.strip().upper() == Role.DEVELOPER:
+    if _role_value(current_user) == Role.DEVELOPER:
         if assigned_to is not None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Developer-created issues are assigned to the logged-in developer.",
+                detail="Select a supporter using supporter_id; assignees cannot be overridden.",
             )
         if issue_data.supporter_id is None:
             raise HTTPException(
@@ -127,22 +132,31 @@ async def create_issue(
         supporter = db.get(User, issue_data.supporter_id)
         if (
             supporter is None
-            or supporter.role.strip().upper() not in SUPPORTER_ROLES
-            or supporter.account_status != AccountStatus.ACTIVE
+            or _role_value(supporter) not in SUPPORTER_ROLES
+            or str(getattr(supporter.account_status, "value", supporter.account_status)).strip().upper()
+            != AccountStatus.ACTIVE
         ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Selected supporter is not active or valid.",
             )
-        created_by = supporter.user_id
-        assigned_to = current_user.user_id
+        assigned_to = supporter.user_id
     elif assigned_to is not None:
-        developer = db.get(User, issue_data.assigned_to)
+        try:
+            assigned_to = int(assigned_to)
+        except (TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Selected developer is not active or valid.",
+            )
+
+        developer = db.get(User, assigned_to)
 
         if (
             developer is None
-            or developer.role != Role.DEVELOPER
-            or developer.account_status != AccountStatus.ACTIVE
+            or _role_value(developer) != Role.DEVELOPER
+            or str(getattr(developer.account_status, "value", developer.account_status)).strip().upper()
+            != AccountStatus.ACTIVE
         ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -162,7 +176,7 @@ async def create_issue(
         issue_description=issue_data.issue_description,
         rca=issue_data.rca,
         issue_status=issue_data.issue_status,
-        issue_priority=issue_data.issue_priority,
+        issue_priority=str(getattr(issue_data.issue_priority, "value", issue_data.issue_priority)),
         issue_created_by=created_by,
         assigned_to=assigned_to,
     )

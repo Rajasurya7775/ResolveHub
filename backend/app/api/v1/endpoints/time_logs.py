@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from redis.exceptions import RedisError
@@ -21,16 +21,21 @@ from app.services.time_log_service import create_time_log, get_time_logs
 
 router = APIRouter(prefix="/{issue_id}/time-logs")
 logger = logging.getLogger(__name__)
-require_developer = require_roles(Role.DEVELOPER)
+require_assigned_user = require_roles(Role.DEVELOPER, Role.SUPPORTER)
 
 
 def save_time_log(
     issue_id: UUID,
     data: TimeLogCreate,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_developer)],
+    user: Annotated[User, Depends(require_assigned_user)],
 ) -> TimeLogEntry:
-    get_issue_details(db, user, issue_id)
+    issue = get_issue_details(db, user, issue_id)
+    if issue.assigned_to != user.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Time logs can only be added to issues assigned to you.",
+        )
     return create_time_log(db, issue_id, user, data)
 
 
