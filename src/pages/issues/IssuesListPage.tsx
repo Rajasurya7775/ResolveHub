@@ -1,31 +1,30 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { getRoleConfig, resolveRoleKey } from '../../config/roleConfig';
+import { ADDITIONAL_ISSUE_DASHBOARDS, AdditionalIssueDashboard, getRoleConfig, resolveRoleKey } from '../../config/roleConfig';
 import { IssueTableFilters } from '../../components/issues/IssueTableFilters';
 import { IssueTable } from '../../components/issues/IssueTable';
 import { Pagination } from '../../components/common/Pagination';
 import { Issue } from '../../types/issue';
 import { exportIssuesToCsv } from '../../utils/exportUtils';
-import {
-  apiFetchMyIssues,
-  apiFetchPreviousIssues,
-  apiFetchMyIssuesProjects,
-  apiFetchPreviousIssuesProjects
-} from '../../services/api/issueService';
+import { getIssueListDataSource } from '../../services/api/issueListDataSources';
 
 export interface IssuesListPageProps {
   scope: 'my-issues' | 'previous-issues';
+  dashboard?: AdditionalIssueDashboard;
 }
 
-export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
+export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope, dashboard }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const effectiveRole = resolveRoleKey(currentUser?.role);
   const roleConfig = getRoleConfig(effectiveRole);
-  const tableConfig = scope === 'my-issues' ? roleConfig.tables.primary : roleConfig.tables.secondary;
+  const tableConfig = dashboard
+    ? ADDITIONAL_ISSUE_DASHBOARDS[dashboard]
+    : scope === 'my-issues' ? roleConfig.tables.primary : roleConfig.tables.secondary;
+  const dataSource = getIssueListDataSource(scope, dashboard);
 
   const PAGE_SIZE = 10;
 
@@ -58,6 +57,9 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
   const isFirstRenderRef = useRef<boolean>(true);
   const pendingScrollRestoreRef = useRef<number | null>(null);
   const lastWrittenSearchRef = useRef<string>(location.search);
+  const fetchRequestRef = useRef(0);
+
+  useEffect(() => () => { fetchRequestRef.current++; }, []);
 
   const buildQueryString = useCallback(
     (
@@ -132,66 +134,90 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
 
   // Load project options for dropdown filter
   useEffect(() => {
+    setProjectOptions([]);
+    if (!dataSource || !currentUser) return;
     let isMounted = true;
-    const fetchProjects = scope === 'my-issues' ? apiFetchMyIssuesProjects : apiFetchPreviousIssuesProjects;
-    fetchProjects().then((res) => {
-      if (isMounted && res.success && res.data.length > 0) {
+    dataSource.fetchProjects(currentUser).then((res) => {
+      if (isMounted && res.success && res.data && res.data.length > 0) {
         const sanitized = res.data
           .map((p: any) => (typeof p === 'string' ? p : p?.project_name || p?.name || String(p?.id || '')))
           .filter(Boolean);
         setProjectOptions(sanitized);
       }
+    }).catch(() => {
+      if (isMounted) setProjectOptions([]);
     });
     return () => {
       isMounted = false;
     };
-  }, [scope]);
+  }, [dataSource, currentUser]);
 
   // Fetch paginated issue list
   const fetchPageData = useCallback(
     async (pageToLoad: number) => {
-      setIsLoading(true);
-      setApiError(null);
-
-      const fetchApi = scope === 'my-issues' ? apiFetchMyIssues : apiFetchPreviousIssues;
-      const res = await fetchApi({
-        page: pageToLoad,
-        pageSize: PAGE_SIZE,
-        search: searchTerm.trim() || undefined,
-        projectName: projectFilter !== 'All' ? projectFilter : undefined,
-        issueType: typeFilter !== 'All' ? typeFilter : undefined,
-        shift: shiftFilter !== 'All' ? shiftFilter : undefined,
-        status: statusFilter !== 'All' ? statusFilter : undefined,
-        dateFrom: dateFilter || undefined,
-        dateTo: dateFilter || undefined
-      });
-
-      setIsLoading(false);
-
-      if (res.success && res.data) {
-        const { items, pagination } = res.data;
-        const total = pagination?.total_items ?? res.data.total ?? items.length;
-        const pages = pagination?.total_pages ?? res.data.totalPages ?? 1;
-        const cur = pagination?.current_page ?? res.data.page ?? pageToLoad;
-        const next = pagination?.has_next ?? res.data.hasNext ?? false;
-        const prev = pagination?.has_previous ?? res.data.hasPrevious ?? false;
-
-        setIssues(items);
-        setTotalIssues(total);
-        setTotalPages(pages);
-        setCurrentPage(cur);
-        setHasNext(next);
-        setHasPrevious(prev);
-      } else {
+      const request = ++fetchRequestRef.current;
+      if (!dataSource || !currentUser) {
+        setIsLoading(false);
+        setApiError(null);
         setIssues([]);
         setTotalIssues(0);
         setTotalPages(1);
         setHasNext(false);
         setHasPrevious(false);
-        setApiError(res.message || `Failed to fetch ${tableConfig.title} from backend API.`);
+        return;
+      }
+      setIsLoading(true);
+      setApiError(null);
+
+      try {
+        const res = await dataSource.fetchIssues({
+          page: pageToLoad,
+          pageSize: PAGE_SIZE,
+          search: searchTerm.trim() || undefined,
+          projectName: projectFilter !== 'All' ? projectFilter : undefined,
+          issueType: typeFilter !== 'All' ? typeFilter : undefined,
+          shift: shiftFilter !== 'All' ? shiftFilter : undefined,
+          status: statusFilter !== 'All' ? statusFilter : undefined,
+          dateFrom: dateFilter || undefined,
+          dateTo: dateFilter || undefined
+        }, currentUser);
+        if (request !== fetchRequestRef.current) return;
+
+        if (res.success && res.data) {
+          const { items, pagination } = res.data;
+          const total = pagination?.total_items ?? res.data.total ?? items.length;
+          const pages = pagination?.total_pages ?? res.data.totalPages ?? 1;
+          const cur = pagination?.current_page ?? res.data.page ?? pageToLoad;
+          const next = pagination?.has_next ?? res.data.hasNext ?? false;
+          const prev = pagination?.has_previous ?? res.data.hasPrevious ?? false;
+
+          setIssues(items);
+          setTotalIssues(total);
+          setTotalPages(pages);
+          setCurrentPage(cur);
+          setHasNext(next);
+          setHasPrevious(prev);
+        } else {
+          setIssues([]);
+          setTotalIssues(0);
+          setTotalPages(1);
+          setHasNext(false);
+          setHasPrevious(false);
+          setApiError(res.message || `Failed to fetch ${tableConfig.title} from backend API.`);
+        }
+      } catch (error) {
+        if (request !== fetchRequestRef.current) return;
+        setIssues([]);
+        setTotalIssues(0);
+        setTotalPages(1);
+        setHasNext(false);
+        setHasPrevious(false);
+        setApiError(error instanceof Error ? error.message : `Unable to load ${tableConfig.title}.`);
+      } finally {
+        if (request === fetchRequestRef.current) setIsLoading(false);
       }
     },
-    [scope, tableConfig.title, PAGE_SIZE, projectFilter, typeFilter, dateFilter, shiftFilter, statusFilter, searchTerm]
+    [dataSource, currentUser, tableConfig.title, PAGE_SIZE, projectFilter, typeFilter, dateFilter, shiftFilter, statusFilter, searchTerm]
   );
 
   // Restore scroll position once issues render after returning via Back navigation
@@ -278,6 +304,7 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
   };
 
   const handleRowClick = (issue: Issue) => {
+    if (!dataSource) return;
     // Save exact scroll position of table before navigating to Issue Details
     if (tableScrollRef.current) {
       const scrollKey = `resolvehub_list_scroll_${location.pathname}${location.search}`;
@@ -287,14 +314,14 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
     navigate(`/issues/${issue.issueId || issue.id}`, {
       state: {
         from: tableConfig.backPath,
-        source: scope,
+        source: dataSource.detailsScope,
         issue
       }
     });
   };
 
   const handleExportCsv = () => {
-    const filename = `${scope}_${currentUser?.employeeId || 'issues'}_export.csv`;
+    const filename = `${dashboard || scope}_${currentUser?.employeeId || 'issues'}_export.csv`;
     exportIssuesToCsv(issues, filename);
   };
 
@@ -316,8 +343,14 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
         statusFilter={statusFilter}
         onStatusChange={handleStatusChange}
         onClearFilters={handleClearFilters}
-        onExportCsv={handleExportCsv}
+        onExportCsv={dataSource ? handleExportCsv : undefined}
       />
+
+      {!dataSource && (
+        <div className="alert alert-info py-2 px-3 small rounded-3 mb-2 flex-shrink-0" role="status">
+          {tableConfig.title} data is not connected yet.
+        </div>
+      )}
 
       {/* API Warning notice */}
       {apiError && (
@@ -339,7 +372,7 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
           <div className="d-flex align-items-center gap-2">
             <span className="small fw-semibold text-navy">{tableConfig.title}</span>
             <span className="badge bg-primary text-white rounded-pill" style={{ fontSize: '0.68rem' }}>
-              {totalIssues} total issues
+              {dataSource ? `${totalIssues} total issues` : 'Not connected'}
             </span>
           </div>
 
@@ -352,7 +385,7 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
               className="btn btn-sm btn-outline-secondary py-0.5 px-2 rounded-2 d-inline-flex align-items-center gap-1"
               style={{ fontSize: '0.74rem' }}
               onClick={() => fetchPageData(currentPage)}
-              disabled={isLoading}
+              disabled={isLoading || !dataSource}
               title={`Refresh ${tableConfig.title}`}
             >
               <i className={`bi bi-arrow-clockwise ${isLoading ? 'spinner-border spinner-border-sm' : ''}`}></i>
@@ -367,23 +400,27 @@ export const IssuesListPage: React.FC<IssuesListPageProps> = ({ scope }) => {
           isLoading={isLoading}
           onRowClick={handleRowClick}
           scrollContainerRef={tableScrollRef}
-          emptyMessage={`No issues found in ${tableConfig.title} matching your selected filters.`}
+          emptyMessage={dataSource
+            ? `No issues found in ${tableConfig.title} matching your selected filters.`
+            : 'Issues will appear here once this dashboard is connected.'}
         />
 
         {/* 4. Table Pagination Footer */}
         <div className="px-3 py-1.5 border-top bg-light d-flex align-items-center justify-content-between flex-shrink-0">
           <span className="text-muted small" style={{ fontSize: '0.75rem' }}>
-            Showing {issues.length} of {totalIssues} issues (Page {currentPage} of {totalPages})
+            {dataSource
+              ? `Showing ${issues.length} of ${totalIssues} issues (Page ${currentPage} of ${totalPages})`
+              : 'Pagination will be available once this dashboard is connected.'}
           </span>
 
-          <Pagination
+          {dataSource && <Pagination
             currentPage={currentPage}
             totalPages={totalPages}
             totalItems={totalIssues}
             onPageChange={handlePageChange}
             hasNext={hasNext}
             hasPrevious={hasPrevious}
-          />
+          />}
         </div>
       </div>
     </div>

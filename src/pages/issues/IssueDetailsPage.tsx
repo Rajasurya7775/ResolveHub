@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useIssues } from '../../context/IssueContext';
 import { useAuth } from '../../context/AuthContext';
+import { ADDITIONAL_ISSUE_DASHBOARDS, resolveRoleKey } from '../../config/roleConfig';
 import { Issue, DiscussionMessage, ProjectItem, DeveloperItem } from '../../types/issue';
 import {
   apiFetchIssueById,
@@ -95,6 +96,9 @@ export const IssueDetailsPage: React.FC = () => {
   const fromState = (location.state as any)?.from;
   const sourceState = (location.state as any)?.source;
   const isDevUser = String(currentUser?.role || '').toLowerCase().includes('dev');
+  const additionalDashboard = Object.values(ADDITIONAL_ISSUE_DASHBOARDS).find(
+    (dashboard) => dashboard.backPath === fromState && dashboard.role === resolveRoleKey(currentUser?.role)
+  );
   const sourceHint: 'my-issues' | 'previous-issues' =
     sourceState === 'previous-issues' ||
       fromState === 'previous-issues' ||
@@ -104,7 +108,7 @@ export const IssueDetailsPage: React.FC = () => {
       ? 'previous-issues'
       : 'my-issues';
 
-  const backPath =
+  const backPath = additionalDashboard?.backPath ?? (
     fromState === 'previous-issues'
       ? '/support/previous-issues'
       : fromState === 'developer-assigned'
@@ -113,7 +117,7 @@ export const IssueDetailsPage: React.FC = () => {
           ? '/developer/all'
           : isDevUser
             ? '/developer/assigned'
-            : '/support/my-issues';
+            : '/support/my-issues');
 
   // Load initial issue from context or location state
   const initialIssue = (location.state as any)?.issue || (id ? getIssueById(id) : undefined);
@@ -370,7 +374,7 @@ export const IssueDetailsPage: React.FC = () => {
     if (typeof historyIdx === 'number' && historyIdx > 0) {
       navigate(-1);
     } else {
-      navigate(isDevUser ? '/developer/assigned' : '/support/my-issues');
+      navigate(additionalDashboard?.backPath ?? (isDevUser ? '/developer/assigned' : '/support/my-issues'));
     }
   };
 

@@ -1,5 +1,22 @@
 import { UserRole } from '../types/user';
 
+export const ADDITIONAL_ISSUE_DASHBOARDS = {
+  'support-assigned': {
+    role: 'Support',
+    title: 'Assigned Issues',
+    backPath: '/support/assigned',
+    icon: 'bi-person-check-fill'
+  },
+  'developer-my': {
+    role: 'Developer',
+    title: 'My Issues',
+    backPath: '/developer/my-issues',
+    icon: 'bi-list-ul'
+  }
+} as const;
+
+export type AdditionalIssueDashboard = keyof typeof ADDITIONAL_ISSUE_DASHBOARDS;
+
 export interface RoleNavigationItem {
   to: string;
   label: string;
@@ -70,6 +87,11 @@ export const ROLE_CONFIGS: Record<'Developer' | 'Support', RoleDefinition> = {
     navLinks: [
       { to: '/developer/home', label: 'Home', icon: 'bi-house-door-fill' },
       { to: '/developer/assigned', label: 'Assigned Issues', icon: 'bi-person-check-fill' },
+      {
+        to: ADDITIONAL_ISSUE_DASHBOARDS['developer-my'].backPath,
+        label: ADDITIONAL_ISSUE_DASHBOARDS['developer-my'].title,
+        icon: ADDITIONAL_ISSUE_DASHBOARDS['developer-my'].icon
+      },
       { to: '/developer/all', label: 'All Issues', icon: 'bi-grid-fill' }
     ]
   },
@@ -104,6 +126,11 @@ export const ROLE_CONFIGS: Record<'Developer' | 'Support', RoleDefinition> = {
     navLinks: [
       { to: '/support/home', label: 'Home', icon: 'bi-house-door-fill' },
       { to: '/support/my-issues', label: 'My Issues', icon: 'bi-list-ul' },
+      {
+        to: ADDITIONAL_ISSUE_DASHBOARDS['support-assigned'].backPath,
+        label: ADDITIONAL_ISSUE_DASHBOARDS['support-assigned'].title,
+        icon: ADDITIONAL_ISSUE_DASHBOARDS['support-assigned'].icon
+      },
       { to: '/support/previous-issues', label: 'Previous Issues', icon: 'bi-clock-history' }
     ]
   }

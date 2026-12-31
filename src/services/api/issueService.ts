@@ -1,6 +1,6 @@
 import { Issue, DiscussionMessage, ProjectItem, DeveloperItem, PaginatedIssuesResponse, FetchIssuesParams } from '../../types/issue';
 
-import { API_BASE_URL, getAuthHeaders } from './apiClient';
+import { API_BASE_URL, getAuthHeaders, apiClient, ApiResponse } from './apiClient';
 
 /**
  * Normalizes backend issue payload (snake_case matching ERD or camelCase) into frontend Issue model
@@ -638,6 +638,46 @@ export async function apiFetchMyIssues(
       message: error.name === 'AbortError' ? 'My Issues API request timed out.' : error.message
     };
   }
+}
+
+async function fetchRoleIssues(
+  endpoint: '/developer/my-issues' | '/supporter/assigned-issues',
+  label: string,
+  params?: FetchIssuesParams
+): Promise<ApiResponse<PaginatedIssuesResponse>> {
+  const requestedPage = params?.page ?? 1;
+  const requestedPageSize = params?.pageSize ?? 10;
+  const query = buildFilterQueryParams(params, requestedPage, requestedPageSize);
+  // These role endpoints use only the canonical FastAPI filter names.
+  query.delete('project');
+  query.delete('status');
+  query.delete('date');
+
+  const response = await apiClient.get<unknown>(`${endpoint}?${query.toString()}`);
+  if (!response.success) {
+    return { success: false, status: response.status, message: response.message };
+  }
+
+  const data = normalizePaginatedIssuesResponse(response.data, requestedPage, requestedPageSize);
+  if (!data) {
+    return {
+      success: false,
+      status: response.status,
+      message: `${label} API returned an invalid paginated issue list.`
+    };
+  }
+
+  return { success: true, status: response.status, data };
+}
+
+/** GET /api/v1/developer/my-issues (ownership is enforced by the authenticated backend). */
+export function apiFetchDeveloperMyIssues(params?: FetchIssuesParams): Promise<ApiResponse<PaginatedIssuesResponse>> {
+  return fetchRoleIssues('/developer/my-issues', 'Developer My Issues', params);
+}
+
+/** GET /api/v1/supporter/assigned-issues (assignment is enforced by the authenticated backend). */
+export function apiFetchSupporterAssignedIssues(params?: FetchIssuesParams): Promise<ApiResponse<PaginatedIssuesResponse>> {
+  return fetchRoleIssues('/supporter/assigned-issues', 'Supporter Assigned Issues', params);
 }
 
 /**

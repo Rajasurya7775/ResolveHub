@@ -3,6 +3,7 @@ import { Outlet, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Sidebar } from './Sidebar';
 import { TopNavbar } from './TopNavbar';
+import { ADDITIONAL_ISSUE_DASHBOARDS } from '../../config/roleConfig';
 
 export const DashboardLayout: React.FC = () => {
   const { isAuthenticated, currentUser } = useAuth();
@@ -29,6 +30,8 @@ export const DashboardLayout: React.FC = () => {
   }
 
   const getPageTitle = (path: string): string => {
+    const additionalDashboard = Object.values(ADDITIONAL_ISSUE_DASHBOARDS).find((dashboard) => dashboard.backPath === path);
+    if (additionalDashboard) return additionalDashboard.title;
     if (path === '/developer' || path === '/developer/' || path === '/developer/home' || path === '/support' || path === '/support/' || path === '/support/home' || path === '/home' || path === '/dashboard') {
       return 'Home';
     }
