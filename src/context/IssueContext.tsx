@@ -24,6 +24,7 @@ export interface AddIssueInput {
   priority?: string;
   assignedTo?: string;
   assignedToId?: string;
+  supporterId?: string;
 }
 
 interface IssueContextType {
@@ -241,6 +242,7 @@ export const IssueProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       rca: data.rca,
       assignedTo: data.assignedTo,
       assignedToId: data.assignedToId,
+      supporterId: data.supporterId,
       reportedById: currentUser?.employeeId || currentUser?.id,
       reportedBy: currentUser?.name
     });

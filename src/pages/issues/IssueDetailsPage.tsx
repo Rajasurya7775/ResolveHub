@@ -446,6 +446,10 @@ export const IssueDetailsPage: React.FC = () => {
         (p) => String(p.id || p.name) === editProject || p.name === editProject
       );
 
+      const currentAssigneeId = String(issue.assignedToId || issue.acceptedDeveloperId || '');
+      const nextAssigneeId = editAssignedTo === 'Unassigned' ? '' : editAssignedToId;
+      const assigneeChanged = nextAssigneeId !== currentAssigneeId;
+
       await updateIssue(
         issue.id,
         {
@@ -460,10 +464,12 @@ export const IssueDetailsPage: React.FC = () => {
           rca: editRca.trim(),
           status: editStatus as Issue['status'],
           priority: editPriority,
-          assignedTo: editAssignedTo,
-          acceptedDeveloper: editAssignedTo,
-          assignedToId: editAssignedTo === 'Unassigned' ? '' : editAssignedToId,
-          acceptedDeveloperId: editAssignedTo === 'Unassigned' ? '' : editAssignedToId
+          ...(assigneeChanged ? {
+            assignedTo: editAssignedTo,
+            acceptedDeveloper: editAssignedTo,
+            assignedToId: nextAssigneeId,
+            acceptedDeveloperId: nextAssigneeId
+          } : {})
         },
         sourceHint
       );

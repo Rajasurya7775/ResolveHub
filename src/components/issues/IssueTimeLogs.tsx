@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { createIssueTimeLog, fetchIssueTimeLogs, IssueTimeLogs as TimeLogs, TimeLogCreate } from '../../services/api/timeLogService';
+import { createIssueTimeLog, fetchIssueTimeLogs, IssueTimeLogs as TimeLogs, streamIssueTimeLogs, TimeLogCreate } from '../../services/api/timeLogService';
 import { formatDate, formatDateTime, formatDurationMinutes } from '../../utils/dateUtils';
 
 interface TimeLogForm {
@@ -83,6 +83,47 @@ export function IssueTimeLogs({ issueId, active }: { issueId: string; active: bo
   useEffect(() => {
     if (active) void refresh();
   }, [active, refresh]);
+
+  useEffect(() => {
+    if (!active) return;
+
+    let stopped = false;
+    let controller: AbortController | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectDelay = 1000;
+
+    const connect = async () => {
+      while (!stopped) {
+        controller = new AbortController();
+        try {
+          await streamIssueTimeLogs(issueId, controller.signal, () => {
+            if (!stopped) void refresh();
+          });
+          if (!stopped && !controller.signal.aborted) {
+            throw new Error('Time log stream closed.');
+          }
+        } catch {
+          if (stopped || controller.signal.aborted) return;
+        }
+
+        if (stopped) return;
+        await new Promise<void>((resolve) => {
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            resolve();
+          }, reconnectDelay);
+        });
+        reconnectDelay = Math.min(Math.round(reconnectDelay * 1.5), 30000);
+      }
+    };
+
+    void connect();
+    return () => {
+      stopped = true;
+      controller?.abort();
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+    };
+  }, [active, issueId, refresh]);
 
   const changeField = (field: keyof TimeLogForm, value: string) => {
     setForm((previous) => ({ ...previous, [field]: value }));

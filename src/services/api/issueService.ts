@@ -428,7 +428,7 @@ export async function apiFetchDevelopers(
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       const endpoint = roleTarget === 'supporter'
-        ? `${API_BASE_URL}/issues/support`
+        ? `${API_BASE_URL}/issues/supporters`
         : `${API_BASE_URL}/issues/developers`;
 
       let response = await fetch(endpoint, {
@@ -910,14 +910,12 @@ export async function apiUpdateIssue(
     if (updatedFields.assignedToId !== undefined || updatedFields.acceptedDeveloperId !== undefined || updatedFields.assignedTo !== undefined || updatedFields.acceptedDeveloper !== undefined) {
       const targetId = updatedFields.assignedToId ?? updatedFields.acceptedDeveloperId;
       const targetName = updatedFields.assignedTo ?? updatedFields.acceptedDeveloper;
-      payload.assigned_to =
-        targetId && String(targetId).trim()
-          ? targetId
-          : targetName && targetName !== 'Unassigned'
-            ? targetName
-            : null;
-      if (targetId !== undefined) {
-        payload.assigned_to_id = targetId || null;
+      const normalizedTargetId = String(targetId ?? '').trim();
+
+      if (targetName === 'Unassigned' && !normalizedTargetId) {
+        payload.assigned_to = null;
+      } else if (/^\d+$/.test(normalizedTargetId)) {
+        payload.assigned_to = Number(normalizedTargetId);
       }
     }
 
@@ -991,6 +989,7 @@ export async function apiCreateIssue(data: {
   priority?: string;
   assignedTo?: string;
   assignedToId?: string;
+  supporterId?: string;
   reportedById?: string;
   reportedBy?: string;
 }): Promise<{ success: boolean; data?: Issue; message?: string }> {
@@ -1007,7 +1006,8 @@ export async function apiCreateIssue(data: {
       issue_priority: data.priority || 'P2 – Moderate',
       priority: data.priority || 'P2 – Moderate',
       rca: data.rca?.trim() ? data.rca.trim() : null,
-      assigned_to: data.assignedToId || (data.assignedTo && data.assignedTo !== 'Unassigned' ? data.assignedTo : null),
+      assigned_to: data.supporterId ? null : (data.assignedToId || (data.assignedTo && data.assignedTo !== 'Unassigned' ? data.assignedTo : null)),
+      supporter_id: data.supporterId ? Number(data.supporterId) : null,
       issue_created_by: data.reportedById,
 
       // CamelCase compatibility fields

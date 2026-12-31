@@ -198,8 +198,15 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({ onClose, onS
         rca: rca.trim() ? rca.trim() : undefined,
         status,
         priority,
-        assignedTo: assignedTo !== 'Unassigned' ? assignedTo : undefined,
-        assignedToId: assignedToId || undefined
+        assignedTo: String(currentUser?.role || '').toLowerCase().includes('dev')
+          ? undefined
+          : assignedTo !== 'Unassigned' ? assignedTo : undefined,
+        assignedToId: String(currentUser?.role || '').toLowerCase().includes('dev')
+          ? undefined
+          : assignedToId || undefined,
+        supporterId: String(currentUser?.role || '').toLowerCase().includes('dev')
+          ? assignedToId || undefined
+          : undefined
       });
 
       setIsSubmitting(false);
